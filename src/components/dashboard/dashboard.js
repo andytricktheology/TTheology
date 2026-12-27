@@ -991,7 +991,7 @@ $('#dash-search')?.addEventListener('input', (e) => {
 
 $('#logout-btn')?.addEventListener('click', async () => {
   await fetch('/api/admin/logout', { method: 'POST' });
-  location.replace('/admin/login');
+  location.replace('/' + (document.documentElement.dataset.adminPath || 'veilcipher-gate') + '/login');
 });
 
 /* ---------------- init ---------------- */

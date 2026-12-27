@@ -7,6 +7,15 @@ import {
   type CollectionName,
   type KvStore,
 } from '~/lib/cms';
+import { parseCookie, sessionConfig, verifySessionToken } from '~/lib/session';
+
+async function requireAuth(request: Request): Promise<boolean> {
+  const { secret } = sessionConfig();
+  if (!secret) return false;
+  const token = parseCookie(request.headers.get('cookie') ?? undefined, 'tt_session');
+  const session = await verifySessionToken(token, secret);
+  return Boolean(session);
+}
 
 const VALID: CollectionName[] = ['posts', 'podcasts', 'books', 'merch', 'contact', 'comments', 'pages'];
 
@@ -54,6 +63,8 @@ export const POST: APIRoute = async ({ params, request, context }) => {
   const [col, action] = parseParts(params);
   if (!col || !VALID.includes(col)) return json({ error: 'Unknown collection' }, 404);
 
+  if (!(await requireAuth(request))) return json({ error: 'Unauthorized' }, 401);
+
   const store = kvs(context);
   if (!store) {
     return json(
@@ -96,6 +107,8 @@ export const PUT: APIRoute = async ({ params, request, context }) => {
   const [col, id] = parseParts(params);
   if (!col || !VALID.includes(col) || !id) return json({ error: 'Invalid collection or id' }, 404);
 
+  if (!(await requireAuth(request))) return json({ error: 'Unauthorized' }, 401);
+
   const store = kvs(context);
   if (!store) return json({ ok: false, mode: 'static', error: 'Export Mode: live writes unavailable.' }, 503);
 
@@ -118,9 +131,11 @@ export const PUT: APIRoute = async ({ params, request, context }) => {
 };
 
 /** DELETE /api/cms/:collection/:id — remove (source files stay untouched; overlay delete). */
-export const DELETE: APIRoute = async ({ params, context }) => {
+export const DELETE: APIRoute = async ({ params, request, context }) => {
   const [col, id] = parseParts(params);
   if (!col || !VALID.includes(col) || !id) return json({ error: 'Invalid collection or id' }, 404);
+
+  if (!(await requireAuth(request))) return json({ error: 'Unauthorized' }, 401);
 
   const store = kvs(context);
   if (!store) return json({ ok: false, mode: 'static', error: 'Export Mode: live writes unavailable.' }, 503);

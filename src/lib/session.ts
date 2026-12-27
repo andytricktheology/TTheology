@@ -17,11 +17,16 @@ type KvLike = {
 };
 
 export function sessionConfig() {
-  const secret =
-    (import.meta.env.SESSION_SECRET as string | undefined) ?? 'trick-theology-dev-secret';
-  const email = (import.meta.env.ADMIN_EMAIL as string | undefined) ?? 'admin@gmail.com';
-  const password = (import.meta.env.ADMIN_PASSWORD as string | undefined) ?? 'veilcipher';
+  const secret = (import.meta.env.SESSION_SECRET as string | undefined)?.trim();
+  const email = (import.meta.env.ADMIN_EMAIL as string | undefined)?.trim();
+  const password = (import.meta.env.ADMIN_PASSWORD as string | undefined);
   return { secret, email, password };
+}
+
+/** True when admin credentials + secret are configured (private env). */
+export function isConfigured(): boolean {
+  const { secret, email, password } = sessionConfig();
+  return Boolean(secret && email && password);
 }
 
 /* ---------- encoding helpers ---------- */
@@ -87,12 +92,17 @@ export function parseCookie(header: string | undefined, name: string): string | 
   return undefined;
 }
 
+function cookieFlags(): string {
+  const secure = import.meta.env.PROD ? '; Secure' : '';
+  return `Path=/; HttpOnly; SameSite=Strict${secure}`;
+}
+
 export function sessionCookieHeader(value: string): string {
-  return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${TTL_SECONDS}`;
+  return `${SESSION_COOKIE}=${value}; ${cookieFlags()}; Max-Age=${TTL_SECONDS}`;
 }
 
 export function clearSessionCookieHeader(): string {
-  return `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
+  return `${SESSION_COOKIE}=; ${cookieFlags()}; Max-Age=0`;
 }
 
 /* ---------- login rate limiting (KV-backed, in-memory fallback) ---------- */

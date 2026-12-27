@@ -3,16 +3,17 @@ import { parseCookie, sessionConfig, verifySessionToken } from '~/lib/session';
 
 // Already authenticated? Straight to the dashboard.
 const { secret } = sessionConfig();
+const adminPath = (import.meta.env.ADMIN_PATH as string | undefined)?.replace(/^\/+|\/+$/g, '') || 'veilcipher-gate';
 const cookie = Astro.request.headers.get('Cookie');
 const token = parseCookie(cookie ?? undefined, 'tt_session');
 const session = await verifySessionToken(token, secret);
 if (session) {
-  return Astro.redirect('/admin/dashboard');
+  return Astro.redirect(`/${adminPath}/dashboard`);
 }
 ---
 
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="dark" data-admin-path={adminPath}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -289,7 +290,7 @@ if (session) {
             const data = await res.json();
             if (data.ok) {
               go.textContent = 'Unsealed ✓';
-              location.replace('/admin/dashboard');
+              location.replace('/' + (document.documentElement.dataset.adminPath || 'veilcipher-gate') + '/dashboard');
             } else {
               err.textContent = data.error ?? 'Authentication failed.';
               err.style.display = 'block';

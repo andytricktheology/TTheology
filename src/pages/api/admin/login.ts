@@ -27,6 +27,12 @@ export const POST: APIRoute = async (context) => {
   }
 
   const { email: adminEmail, password: adminPassword, secret } = sessionConfig();
+  if (!adminEmail || !adminPassword || !secret) {
+    return new Response(JSON.stringify({ ok: false, error: 'Admin not configured. Set ADMIN_EMAIL, ADMIN_PASSWORD and SESSION_SECRET in your environment.' }), {
+      status: 503,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
 
   if (body.email?.trim().toLowerCase() === adminEmail.toLowerCase() && body.password === adminPassword) {
     const token = await createSessionToken(adminEmail, secret);
