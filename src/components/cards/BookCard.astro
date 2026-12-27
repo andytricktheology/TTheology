@@ -1,0 +1,32 @@
+---
+import type { CmsRecord } from '~/lib/types';
+
+interface Props {
+  book: CmsRecord;
+}
+
+const { book } = Astro.props;
+---
+
+<article class="glass card-glow" style="overflow:hidden;display:flex;flex-direction:column" data-reveal>
+  {book.image && (
+    <div style="position:relative;background:linear-gradient(160deg,var(--brand-end),var(--bg-1))">
+      <img src={book.image as string} alt="" loading="lazy" style="width:100%;aspect-ratio:2/3;object-fit:cover;mix-blend-mode:screen;opacity:.92" />
+    </div>
+  )}
+  <div style="padding:1.15rem 1.2rem 1.3rem;display:flex;flex-direction:column;gap:.45rem;flex:1">
+    <span class="pill pill-cyan" style="align-self:flex-start">{book.platform as string}</span>
+    <h3 class="font-display" style="font-size:1.06rem;font-weight:700;margin:0">{book.title as string}</h3>
+    {book.subtitle && <p class="font-display" style="font-size:.72rem;letter-spacing:.1em;color:var(--text-low);text-transform:uppercase;margin:0">{book.subtitle as string}</p>}
+    <p style="color:var(--text-mid);font-size:.88rem;margin:0;flex:1">{book.description as string}</p>
+    <a
+      href={book.buyLink as string ?? '#'}
+      target="_blank"
+      rel="noopener noreferrer"
+      class="btn btn-primary"
+      style="align-self:flex-start;font-size:.66rem;padding:.6rem 1.1rem"
+    >
+      Get the book
+    </a>
+  </div>
+</article>

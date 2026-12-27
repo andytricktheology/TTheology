@@ -1,0 +1,154 @@
+---
+import Layout from '~/components/base/Layout.astro';
+import SectionHeading from '~/components/base/SectionHeading.astro';
+import PostCard from '~/components/cards/PostCard.astro';
+import PodcastCard from '~/components/cards/PodcastCard.astro';
+import BookCard from '~/components/cards/BookCard.astro';
+import MerchCard from '~/components/cards/MerchCard.astro';
+import { mergedCollection, kvsFromAstro } from '~/lib/cms';
+
+const kvs = kvsFromAstro(Astro);
+const [posts, podcasts, books, merch] = await Promise.all([
+  mergedCollection('posts', kvs),
+  mergedCollection('podcasts', kvs),
+  mergedCollection('books', kvs),
+  mergedCollection('merch', kvs),
+]);
+
+const featured = posts.find((p) => p.featured) ?? posts[0];
+const latestPost = posts[0];
+const latestEp = podcasts[0];
+const stats = [
+  { n: posts.length, label: 'Research Entries' },
+  { n: podcasts.length, label: 'Episodes' },
+  { n: books.length, label: 'Published Books' },
+  { n: merch.length, label: 'Merch Items' },
+];
+---
+
+<Layout>
+  <!-- HERO -->
+  <section style="text-align:center;padding:4.5rem 0 3rem">
+    <div style="display:flex;justify-content:center;margin-bottom:1.4rem" data-reveal>
+      <span class="pill pill-brand" style="font-size:.68rem;padding:.5rem 1.2rem">
+        ⚡ DIGITAL SENTINEL · UNSEALED NETWORK
+      </span>
+    </div>
+    <h1 class="font-display wipe-text" style="font-size:clamp(2.4rem,7vw,4.6rem);font-weight:900;letter-spacing:.04em;line-height:1.08;margin:0">
+      <span class="gradient-text">UNSEAL THE TRICK</span>
+    </h1>
+    <p style="max-width:58ch;margin:1.3rem auto 0;color:var(--text-mid);font-size:1.05rem" data-reveal>
+      Biblical secrets hidden in plain sight. We analyze prophecy, decode
+      theological manipulations, and follow the names and codes that
+      structure our world — from <em>belief</em> to <em>evidence</em>.
+    </p>
+    <div style="display:flex;gap:.9rem;justify-content:center;margin-top:2.1rem;flex-wrap:wrap" data-reveal>
+      <a href="/blog/" class="btn btn-primary">Explore the Blog</a>
+      <a href="/podcast/" class="btn btn-ghost">Listen to the Broadcast</a>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1rem;max-width:720px;margin:3.2rem auto 0">
+      {stats.map((s, i) => (
+        <div class="glass" style="padding:1.1rem 1rem;text-align:center" data-reveal>
+          <div class="font-display stat-num" style="font-size:1.9rem" data-count={s.n}>{s.n}</div>
+          <div class="stat-label">{s.label}</div>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <!-- FEATURED ENTRY -->
+  {featured && (
+    <section style="margin:2.5rem 0" data-reveal>
+      <div class="glass-strong card-glow" style="display:grid;grid-template-columns:1.1fr 1fr;gap:0;overflow:hidden">
+        <div style="padding:2.2rem">
+          <span class="pill pill-cyan" style="margin-bottom:1rem;display:inline-block">{featured.category as string} · Featured</span>
+          <h2 class="font-display" style="font-size:clamp(1.3rem,2.6vw,1.9rem);font-weight:800;margin:.6rem 0 .8rem">
+            <span class="gradient-text">{featured.title as string}</span>
+          </h2>
+          <p style="color:var(--text-mid);margin:0 0 1.4rem">{featured.excerpt as string}</p>
+          <a class="btn btn-primary" href={`/blog/${featured.slug}`}>Read the Entry</a>
+        </div>
+        {featured.image && (
+          <div style="position:relative;min-height:260px">
+            <img src={featured.image as string} alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" />
+          </div>
+        )}
+      </div>
+    </section>
+  )}
+
+  <!-- LATEST POSTS -->
+  <section style="margin:3.5rem 0" data-reveal>
+    <SectionHeading eyebrow="Research" title="Latest from the Blog" linkHref="/blog/" linkLabel="All entries" />
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1.3rem">
+      {posts.slice(0, 3).map((p) => <PostCard post={p} />)}
+    </div>
+  </section>
+
+  <!-- LATEST EPISODE -->
+  {latestEp && (
+    <section style="margin:3.5rem 0" data-reveal>
+      <SectionHeading eyebrow="Broadcast" title="Latest Episode" linkHref="/podcast/" linkLabel="All episodes" />
+      <PodcastCard ep={latestEp} />
+    </section>
+  )}
+
+  <!-- LIBRARY TEASERS -->
+  <section style="margin:3.5rem 0" data-reveal>
+    <SectionHeading eyebrow="The Archive" title="Books & Merch" />
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:1.3rem">
+      {books.slice(0, 2).map((b) => <BookCard book={b} />)}
+      {merch.slice(0, 2).map((m) => <MerchCard item={m} />)}
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section style="margin:3.5rem 0" data-reveal>
+    <div class="glass-strong" style="text-align:center;padding:3rem 2rem;position:relative;overflow:hidden">
+      <div style="position:absolute;inset:0;background:radial-gradient(30rem 14rem at 50% -20%,var(--glow-soft),transparent 70%);pointer-events:none"></div>
+      <h2 class="font-display gradient-text" style="font-size:clamp(1.5rem,3.5vw,2.2rem);font-weight:800;margin:0 0 .7rem">
+        Transmission Requested?
+      </h2>
+      <p style="color:var(--text-mid);max-width:46ch;margin:0 auto 1.6rem">
+        Send a signal through the /connect channel. The recovery node syncs
+        every verified message to the Veilcipher archive.
+      </p>
+      <a href="/connect/" class="btn btn-primary">Open /connect</a>
+    </div>
+  </section>
+</Layout>
+
+<style>
+  @media (max-width: 860px) {
+    section > .glass-strong {
+      grid-template-columns: 1fr !important;
+    }
+  }
+  /* animated counters on the home hero */
+  .stat-num {
+    color: var(--text-hi);
+  }
+</style>
+
+<script>
+  // count-up animation for hero stats
+  const counters = document.querySelectorAll('[data-count]');
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      const el = e.target as HTMLElement;
+      const target = parseInt(el.dataset.count ?? '0', 10);
+      const t0 = performance.now();
+      const dur = 900;
+      const tick = (t: number) => {
+        const p = Math.min(1, (t - t0) / dur);
+        el.textContent = String(Math.round(target * (1 - Math.pow(1 - p, 3))));
+        if (p < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      io.unobserve(el);
+    }
+  });
+  counters.forEach((c) => io.observe(c));
+</script>

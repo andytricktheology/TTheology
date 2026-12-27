@@ -1,0 +1,34 @@
+---
+import Layout from '~/components/base/Layout.astro';
+import BookCard from '~/components/cards/BookCard.astro';
+import { mergedCollection, kvsFromAstro } from '~/lib/cms';
+
+const kvs = kvsFromAstro(Astro);
+const books = await mergedCollection('books', kvs);
+---
+
+<Layout
+  title="Books | Trick Theology"
+  description="Published volumes from the unsealed network — the research program in print."
+>
+  <section style="margin-bottom:2.2rem" data-reveal>
+    <div class="pill pill-brand" style="margin-bottom:.9rem">POST TYPE · tt_books</div>
+    <h1 class="font-display" style="font-size:clamp(1.8rem,4vw,2.6rem);font-weight:900;margin:0">
+      <span class="gradient-text">The Library</span>
+    </h1>
+    <p style="color:var(--text-mid);max-width:56ch;margin:.7rem 0 0">
+      The research program, bound. Every volume ships with the full
+      verification apparatus so no claim depends on trust alone.
+    </p>
+  </section>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:1.3rem">
+    {books.map((b) => <BookCard book={b} />)}
+  </div>
+
+  {books.length === 0 && (
+    <div class="glass" style="padding:3rem;text-align:center;color:var(--text-mid)">
+      The library is being synced…
+    </div>
+  )}
+</Layout>

@@ -1,0 +1,130 @@
+---
+import Layout from '~/components/base/Layout.astro';
+import { mergedCollection, kvsFromAstro } from '~/lib/cms';
+
+const kvs = kvsFromAstro(Astro);
+const [posts, podcasts, books, merch] = await Promise.all([
+  mergedCollection('posts', kvs),
+  mergedCollection('podcasts', kvs),
+  mergedCollection('books', kvs),
+  mergedCollection('merch', kvs),
+]);
+
+const slug = Astro.params.slug as string;
+
+type Detail = {
+  type: 'post' | 'podcast' | 'book' | 'merch';
+  rec: (typeof posts)[number];
+  href: string;
+};
+
+const candidates: Detail[] = [
+  ...posts.map((r) => ({ type: 'post' as const, rec: r, href: `/blog/${r.slug ?? r.id}` })),
+  ...podcasts.map((r) => ({ type: 'podcast' as const, rec: r, href: `/podcast/` })),
+  ...books.map((r) => ({ type: 'book' as const, rec: r, href: `/books/` })),
+  ...merch.map((r) => ({ type: 'merch' as const, rec: r, href: `/merch/` })),
+];
+
+const found =
+  candidates.find((c) => c.rec.slug === slug) ??
+  candidates.find((c) => c.rec.id === slug);
+
+if (!found) {
+  return Astro.redirect('/404/', 404);
+}
+
+const { type, rec } = found;
+const isEpisode = type === 'podcast';
+---
+
+<Layout
+  title={`${rec.title} | Trick Theology`}
+  description={(rec.excerpt ?? rec.description ?? rec.subtitle ?? '') as string}
+>
+  <article style="max-width:52rem;margin:0 auto">
+    <header style="margin-bottom:2rem">
+      <span class="pill pill-cyan" style="margin-bottom:1rem;display:inline-block">
+        {type === 'post' ? 'BLOG ENTRY' : type === 'podcast' ? `EPISODE ${String(rec.episodeNumber ?? 0).padStart(2, '0')}` : type === 'book' ? 'VOLUME' : 'ARTIFACT'}
+      </span>
+      <h1 class="font-display wipe-text" style="font-size:clamp(1.7rem,4.4vw,2.5rem);font-weight:900;margin:0;line-height:1.2">
+        <span class="gradient-text">{rec.title as string}</span>
+      </h1>
+      {rec.subtitle && (
+        <p class="font-display" style="color:var(--text-low);letter-spacing:.12em;text-transform:uppercase;font-size:.8rem;margin:.7rem 0 0">
+          {rec.subtitle as string}
+        </p>
+      )}
+      <div style="display:flex;gap:.5rem;margin-top:1rem;flex-wrap:wrap">
+        {type === 'post' && <span class="pill">{rec.category as string}</span>}
+        {type === 'podcast' && <span class="pill">{rec.platform as string}</span>}
+        {type === 'book' && <span class="pill">{rec.platform as string}</span>}
+        {type === 'merch' && <span class="pill">{rec.platform as string}</span>}
+        {rec.duration && <span class="pill">{rec.duration as string}</span>}
+        {(rec.date as string) && type === 'post' && (
+          <span class="pill">{new Date(rec.date as string).toLocaleDateString()}</span>
+        )}
+      </div>
+    </header>
+
+    {isEpisode && rec.embedUrl && (
+      <div class="glass-strong" style="overflow:hidden;margin-bottom:2rem" data-reveal>
+        <iframe
+          src={rec.embedUrl as string}
+          title={`${rec.title} player`}
+          style="width:100%;aspect-ratio:16/9;border:0;display:block"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowfullscreen
+        ></iframe>
+      </div>
+    )}
+
+    {(rec.image || rec.thumbnail) && (
+      <div class="glass" style="overflow:hidden;margin-bottom:2rem" data-reveal>
+        <img src={(rec.image ?? rec.thumbnail) as string} alt="" style="width:100%;aspect-ratio:21/9;object-fit:cover" />
+      </div>
+    )}
+
+    <div class="glass" style="padding:2rem 2.2rem" data-reveal>
+      <p style="font-size:1.08rem;color:var(--text-hi);margin:0 0 1.2rem;font-weight:500">
+        {(rec.excerpt ?? rec.description ?? '') as string}
+      </p>
+      {type === 'post' && rec.content ? (
+        <div class="post-content" set:html={rec.content as string}></div>
+      ) : type === 'podcast' ? (
+        <div style="color:var(--text-mid)">{(rec.description as string) ?? ''}</div>
+      ) : null}
+    </div>
+
+    <div style="display:flex;gap:.9rem;margin-top:2.2rem;flex-wrap:wrap">
+      {(type === 'book' || type === 'merch') && (
+        <a class="btn btn-primary" href={(rec.buyLink ?? rec.link) as string} target="_blank" rel="noopener noreferrer">
+          Get it on {(rec.platform as string) ?? 'the platform'} ↗
+        </a>
+      )}
+      <a class="btn btn-ghost" href={type === 'post' ? found.href : '/'}>
+        {type === 'post' ? '← Back to the blog' : '← Back home'}
+      </a>
+    </div>
+  </article>
+</Layout>
+
+<style>
+  .post-content h2 { font-family: var(--font-display); font-size: 1.25rem; margin: 1.6em 0 .6em; }
+  .post-content h3 { font-family: var(--font-display); font-size: 1.05rem; margin: 1.4em 0 .5em; }
+  .post-content p { color: var(--text-mid); margin: 0 0 1em; }
+  .post-content blockquote {
+    border-left: 3px solid var(--brand-start);
+    background: var(--surface);
+    padding: 1rem 1.2rem;
+    border-radius: 0 14px 14px 0;
+    margin: 1.4em 0;
+    font-style: italic;
+    color: var(--text-hi);
+  }
+  .post-content ul { color: var(--text-mid); padding-left: 1.2em; }
+  .post-content li { margin-bottom: .4em; }
+  .post-content a { color: var(--accent); }
+  .post-content strong { color: var(--text-hi); }
+  .post-content em { color: var(--text-hi); }
+  .post-content hr { border: none; height: 1px; background: var(--border-strong); margin: 2em 0; }
+</style>

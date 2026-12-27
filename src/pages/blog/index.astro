@@ -1,0 +1,43 @@
+---
+import Layout from '~/components/base/Layout.astro';
+import PostCard from '~/components/cards/PostCard.astro';
+import { mergedCollection, kvsFromAstro } from '~/lib/cms';
+
+const kvs = kvsFromAstro(Astro);
+const posts = await mergedCollection('posts', kvs);
+const categories = [...new Set(posts.map((p) => p.category as string))];
+const cat = Astro.url.searchParams.get('cat');
+const shown = cat ? posts.filter((p) => p.category === cat) : posts;
+---
+
+<Layout
+  title="Blog | Trick Theology"
+  description="Research entries from the unsealed network — names, codes, mechanics and prophecy, decoded."
+>
+  <section style="margin-bottom:2.2rem" data-reveal>
+    <div class="pill pill-brand" style="margin-bottom:.9rem">POST TYPE · tt_posts</div>
+    <h1 class="font-display" style="font-size:clamp(1.8rem,4vw,2.6rem);font-weight:900;margin:0">
+      <span class="gradient-text">The Blog</span>
+    </h1>
+    <p style="color:var(--text-mid);max-width:56ch;margin:.7rem 0 1.4rem">
+      Long-form entries from the research program. Every claim ships with a
+      verification path — the transition from belief to evidence.
+    </p>
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+      <a class={`chip ${!cat ? 'active' : ''}`} href="/blog/">All</a>
+      {categories.map((c) => (
+        <a class={`chip ${cat === c ? 'active' : ''}`} href={`/blog/?cat=${encodeURIComponent(c)}`}>{c}</a>
+      ))}
+    </div>
+  </section>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1.3rem">
+    {shown.map((p) => <PostCard post={p} />)}
+  </div>
+
+  {shown.length === 0 && (
+    <div class="glass" style="padding:3rem;text-align:center;color:var(--text-mid)">
+      No entries in this category yet. The node is still syncing…
+    </div>
+  )}
+</Layout>

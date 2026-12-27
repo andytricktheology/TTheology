@@ -1,0 +1,58 @@
+---
+import Layout from '~/components/base/Layout.astro';
+import PodcastCard from '~/components/cards/PodcastCard.astro';
+import { mergedCollection, kvsFromAstro } from '~/lib/cms';
+
+const kvs = kvsFromAstro(Astro);
+const podcasts = await mergedCollection('podcasts', kvs);
+const featured = podcasts[0];
+---
+
+<Layout
+  title="Podcast | Trick Theology"
+  description="The broadcast channel of the unsealed network — long-form episodes decoding the mechanism of theological tricks."
+>
+  <section style="margin-bottom:2.2rem" data-reveal>
+    <div class="pill pill-brand" style="margin-bottom:.9rem">POST TYPE · tt_podcasts</div>
+    <h1 class="font-display" style="font-size:clamp(1.8rem,4vw,2.6rem);font-weight:900;margin:0">
+      <span class="gradient-text">The Broadcast</span>
+    </h1>
+    <p style="color:var(--text-mid);max-width:56ch;margin:.7rem 0 0">
+      Long-form transmissions. Each episode decodes one mechanism, one case
+      study, one verification method — no mysticism, just structure.
+    </p>
+  </section>
+
+  {featured?.embedUrl && (
+    <section style="margin-bottom:2.4rem" data-reveal>
+      <div class="glass-strong card-glow" style="overflow:hidden;display:grid;grid-template-columns:1.4fr 1fr;gap:1.6rem;padding:1.4rem;align-items:center">
+        <div>
+          <span class="pill pill-cyan" style="margin-bottom:.9rem;display:inline-block">Now playing · EP {String(featured.episodeNumber).padStart(2, '0')}</span>
+          <h2 class="font-display" style="font-size:1.4rem;font-weight:800;margin:.5rem 0">{featured.title as string}</h2>
+          <p style="color:var(--text-mid);margin:0">{featured.description as string}</p>
+        </div>
+        <div style="border-radius:14px;overflow:hidden;box-shadow:0 0 40px var(--glow-soft)">
+          <iframe
+            src={featured.embedUrl as string}
+            title="Featured episode player"
+            style="width:100%;aspect-ratio:16/9;border:0"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowfullscreen
+          ></iframe>
+        </div>
+      </div>
+    </section>
+  )}
+
+  <div style="display:grid;gap:1.2rem">
+    {podcasts.map((ep) => <PodcastCard ep={ep} />)}
+  </div>
+</Layout>
+
+<style>
+  @media (max-width: 820px) {
+    .glass-strong {
+      grid-template-columns: 1fr !important;
+    }
+  }
+</style>

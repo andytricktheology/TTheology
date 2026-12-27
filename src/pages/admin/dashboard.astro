@@ -1,0 +1,189 @@
+---
+import '../../styles/global.css';
+import { parseCookie, sessionConfig, verifySessionToken } from '~/lib/session';
+import { readAll, kvsFromAstro } from '~/lib/cms';
+
+// --- VeilCipher gate -------------------------------------------------------
+const { secret } = sessionConfig();
+const cookie = Astro.request.headers.get('Cookie');
+const token = parseCookie(cookie ?? undefined, 'tt_session');
+const session = await verifySessionToken(token, secret);
+if (!session) {
+  return Astro.redirect('/admin/login');
+}
+
+// --- initial CMS data (overlay-merged), embedded for the client app -------
+const kvs = kvsFromAstro(Astro);
+const data = await readAll(kvs);
+
+const initial = JSON.parse(JSON.stringify(data)) as unknown as {
+  storage: 'kv' | 'static';
+  posts: Array<Record<string, unknown>>;
+  podcasts: Array<Record<string, unknown>>;
+  books: Array<Record<string, unknown>>;
+  merch: Array<Record<string, unknown>>;
+  contact: Array<Record<string, unknown>>;
+  comments: Array<Record<string, unknown>>;
+  pages: Array<Record<string, unknown>>;
+};
+const sessionEmail = session.email;
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Veilcipher Dashboard | Trick Theology</title>
+    <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <script is:inline>
+      (() => {
+        const t = localStorage.getItem('tt_theme');
+        if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+      })();
+    </script>
+  </head>
+  <body class="dash">
+    <!-- ============================ SIDEBAR ============================ -->
+    <aside class="dash-side">
+      <div class="dash-side-logo">
+        <img src="/favicon.png" alt="" />
+        <div class="logo-text">
+          <div class="font-display gradient-text" style="font-size:.72rem;font-weight:800;letter-spacing:.18em">TRICK THEOLOGY</div>
+          <div style="font-size:.62rem;color:var(--text-low);font-family:var(--font-display);letter-spacing:.14em">VEILCIPHER OS</div>
+        </div>
+      </div>
+
+      <nav class="dash-nav" aria-label="Dashboard sections">
+        <button class="dash-link active" data-tab="overview">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>
+          Overview
+        </button>
+        <button class="dash-link" data-tab="posts">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
+          Blog Posts
+          <span class="dash-count" data-count-for="posts" style="margin-left:auto"></span>
+        </button>
+        <button class="dash-link" data-tab="podcasts">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2a9 9 0 019 9v5a3 3 0 01-3 3h-3v-8h4" /><circle cx="7.5" cy="15.5" r="3.5" /></svg>
+          Podcasts
+          <span class="dash-count" data-count-for="podcasts" style="margin-left:auto"></span>
+        </button>
+        <button class="dash-link" data-tab="books">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19.5A2.5 2.5 0 016.5 17H20V2H6.5A2.5 2.5 0 004 4.5v15z" /><path d="M4 19.5A2.5 2.5 0 006.5 22H20" /></svg>
+          Books
+          <span class="dash-count" data-count-for="books" style="margin-left:auto"></span>
+        </button>
+        <button class="dash-link" data-tab="merch">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20.38 3.46L16.29 2a14 14 0 00-8.58 0L3.62 3.46A2 2 0 002 5.5v2.6c0 8.6 6.4 12.9 10 13.9a.6.6 0 00.34 0c3.6-1 10-5.3 10-13.9V5.5a2 2 0 00-1.62-2.04z" /></svg>
+          Merch
+          <span class="dash-count" data-count-for="merch" style="margin-left:auto"></span>
+        </button>
+        <button class="dash-link" data-tab="inbox">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4h16a2 2 0 012 2v12a2 2 0 01-2 2H4a2 2 0 01-2-2V6a2 2 0 012-2z" /><path d="M22 6l-10 7L2 6" /></svg>
+          Inbox
+          <span class="dash-count dash-count-warn" data-count-for="inbox" style="margin-left:auto"></span>
+        </button>
+        <button class="dash-link" data-tab="pages">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><path d="M14 2v6h6" /></svg>
+          Pages
+          <span class="dash-count" data-count-for="pages" style="margin-left:auto"></span>
+        </button>
+        <button class="dash-link" data-tab="settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33 1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" /></svg>
+          Settings
+        </button>
+      </nav>
+
+      <div style="display:flex;flex-direction:column;gap:.6rem">
+        <div class="pill" id="storage-badge" style="justify-content:center">…</div>
+        <a class="dash-link" href="/" style="justify-content:center">← View site</a>
+        <button class="dash-link" id="logout-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" /><path d="M16 17l5-5-5-5" /><path d="M21 12H9" /></svg>
+          Seal &amp; Logout
+        </button>
+      </div>
+    </aside>
+
+    <!-- ============================ MAIN ============================ -->
+    <main class="dash-main">
+      <div class="dash-topbar glass">
+        <div class="dash-search">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:var(--text-low)"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.35-4.35" /></svg>
+          <input id="dash-search" placeholder="Search the collection…" autocomplete="off" />
+        </div>
+        <span class="pill" id="mode-pill">storage</span>
+        <button class="icon-btn" id="dash-theme" aria-label="Toggle theme">
+          <svg data-icon="moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="display:none"><path d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z" /></svg>
+          <svg data-icon="sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></svg>
+        </button>
+        <div class="dash-user">
+          <div class="dash-avatar" id="user-avatar">TT</div>
+          <div style="line-height:1.2">
+            <div style="font-size:.78rem;font-weight:700" id="user-email">{sessionEmail}</div>
+            <div style="font-size:.62rem;color:var(--text-low)">Veilcipher operator</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== OVERVIEW ===== -->
+      <section id="section-overview" class="dash-section">
+        <div style="margin-bottom:1.4rem">
+          <h1 class="font-display" style="font-size:1.5rem;font-weight:900;margin:0">
+            <span class="gradient-text">Recovery Node</span>
+          </h1>
+          <p style="color:var(--text-mid);margin:.4rem 0 0">Network status across all post types — synced {new Date().toLocaleString()}.</p>
+        </div>
+        <div class="stat-grid" id="stat-grid"></div>
+
+        <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:1.4rem" id="charts-row">
+          <div class="dash-panel glass">
+            <h3>Activity · last 30 days</h3>
+            <div id="line-chart" style="width:100%"></div>
+          </div>
+          <div class="dash-panel glass">
+            <h3>Content by category</h3>
+            <div id="bar-chart" style="width:100%"></div>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:1.4rem" id="feed-row">
+          <div class="dash-panel glass">
+            <h3>Recent activity</h3>
+            <div id="activity-feed"></div>
+          </div>
+          <div class="dash-panel glass">
+            <h3>Quick actions</h3>
+            <div style="display:grid;gap:.7rem">
+              <button class="btn btn-primary" data-quick="posts">+ New blog post</button>
+              <button class="btn btn-ghost" data-quick="podcasts">+ New episode</button>
+              <button class="btn btn-ghost" data-quick="merch">+ New merch item</button>
+              <button class="btn btn-ghost" id="qa-export">⇩ Export all changes</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== COLLECTION SECTIONS (rendered by the client app) ===== -->
+      <section id="section-posts" class="dash-section" hidden></section>
+      <section id="section-podcasts" class="dash-section" hidden></section>
+      <section id="section-books" class="dash-section" hidden></section>
+      <section id="section-merch" class="dash-section" hidden></section>
+      <section id="section-inbox" class="dash-section" hidden></section>
+      <section id="section-pages" class="dash-section" hidden></section>
+      <section id="section-settings" class="dash-section" hidden></section>
+    </main>
+
+    <!-- modal + toast roots -->
+    <div id="modal-root"></div>
+    <div class="dash-toasts" id="toast-root"></div>
+
+    <!-- initial payload -->
+    <script is:inline type="application/json" id="dash-data" data-email={sessionEmail} data-storage={initial.storage} data-initial={JSON.stringify(initial).replace(/</g, '\u003c')}></script>
+
+    <script src="~/components/dashboard/dashboard.js" />
+  </body>
+</html>

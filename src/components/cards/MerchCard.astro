@@ -1,0 +1,39 @@
+---
+import type { CmsRecord } from '~/lib/types';
+
+interface Props {
+  item: CmsRecord;
+}
+
+const { item } = Astro.props;
+---
+
+<article class="glass card-glow" style="overflow:hidden;display:flex;flex-direction:column" data-reveal>
+  {item.image && (
+    <div class="merch-img" style="overflow:hidden">
+      <img src={item.image as string} alt="" loading="lazy" style="width:100%;aspect-ratio:4/5;object-fit:cover;transition:transform .6s cubic-bezier(.22,1,.36,1)" />
+    </div>
+  )}
+  <div style="padding:1.1rem 1.2rem 1.3rem;display:flex;flex-direction:column;gap:.45rem;flex:1">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:.6rem">
+      <span class="pill pill-cyan">{item.platform as string}</span>
+    </div>
+    <h3 class="font-display" style="font-size:1rem;font-weight:700;margin:0">{item.title as string}</h3>
+    <p style="color:var(--text-mid);font-size:.87rem;margin:0;flex:1">{item.description as string}</p>
+    <a
+      href={item.link as string ?? '#'}
+      target="_blank"
+      rel="noopener noreferrer"
+      class="btn btn-ghost"
+      style="align-self:flex-start;font-size:.64rem;padding:.55rem 1rem"
+    >
+      Shop ↗
+    </a>
+  </div>
+</article>
+
+<style>
+  .merch-img:hover img {
+    transform: scale(1.06);
+  }
+</style>

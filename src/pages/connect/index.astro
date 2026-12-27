@@ -1,0 +1,100 @@
+---
+import Layout from '~/components/base/Layout.astro';
+---
+
+<Layout
+  title="Connect | Trick Theology"
+  description="Open a transmission channel to the unsealed network."
+>
+  <section style="max-width:56rem;margin:0 auto">
+    <div style="text-align:center;margin-bottom:2.4rem" data-reveal>
+      <div class="pill pill-brand" style="margin-bottom:.9rem">/connect · transmission channel</div>
+      <h1 class="font-display wipe-text" style="font-size:clamp(1.9rem,4.4vw,2.8rem);font-weight:900;margin:0">
+        <span class="gradient-text">Send a Signal</span>
+      </h1>
+      <p style="color:var(--text-mid);max-width:50ch;margin:1rem auto 0">
+        Research tips, broadcast requests, corrections to the record — every
+        verified transmission is logged by the recovery node and reviewed in
+        the Veilcipher dashboard.
+      </p>
+    </div>
+
+    <form id="connect-form" class="glass-strong" style="padding:2rem 2.2rem;display:grid;gap:1.1rem" data-reveal>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.1rem">
+        <div class="field">
+          <label for="cf-name">Name / handle</label>
+          <input id="cf-name" name="name" required maxlength="80" placeholder="Truth Seeker" />
+        </div>
+        <div class="field">
+          <label for="cf-email">Return channel (email)</label>
+          <input id="cf-email" name="email" type="email" required placeholder="you@example.com" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="cf-subject">Subject</label>
+        <select id="cf-subject" name="subject">
+          <option>General</option>
+          <option>Research correction</option>
+          <option>Broadcast request</option>
+          <option>Merch / books</option>
+          <option>Node sync report</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="cf-message">Message</label>
+        <textarea id="cf-message" name="message" rows="5" required maxlength="4000" placeholder="Encode your transmission…"></textarea>
+      </div>
+      <div style="display:flex;align-items:center;gap:1.1rem;flex-wrap:wrap">
+        <button class="btn btn-primary" type="submit">Transmit ⚡</button>
+        <span id="cf-status" style="font-size:.85rem;color:var(--text-low)"></span>
+      </div>
+    </form>
+
+    <section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem;margin-top:1.6rem" data-reveal>
+      <a class="glass card-glow" href="mailto:admin@gmail.com" style="display:block;padding:1.2rem 1.4rem">
+        <div class="font-display" style="font-size:.68rem;letter-spacing:.18em;color:var(--text-low);margin-bottom:.4rem">DIRECT</div>
+        <div style="color:var(--text-hi);font-weight:600">admin@gmail.com</div>
+      </a>
+      <a class="glass card-glow" href="https://www.youtube.com" target="_blank" rel="noopener" style="display:block;padding:1.2rem 1.4rem">
+        <div class="font-display" style="font-size:.68rem;letter-spacing:.18em;color:var(--text-low);margin-bottom:.4rem">BROADCAST</div>
+        <div style="color:var(--text-hi);font-weight:600">YouTube ↗</div>
+      </a>
+      <a class="glass card-glow" href="https://www.teepublic.com" target="_blank" rel="noopener" style="display:block;padding:1.2rem 1.4rem">
+        <div class="font-display" style="font-size:.68rem;letter-spacing:.18em;color:var(--text-low);margin-bottom:.4rem">ARMORY</div>
+        <div style="color:var(--text-hi);font-weight:600">TeePublic ↗</div>
+      </a>
+    </section>
+  </section>
+</Layout>
+
+<script>
+  const form = document.getElementById('connect-form') as HTMLFormElement;
+  const status = document.getElementById('cf-status');
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    status!.textContent = 'Transmitting…';
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: form.name.value,
+          email: form.email.value,
+          subject: form.subject.value,
+          message: form.message.value,
+        }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        status!.textContent = data.mode === 'kv'
+          ? '✓ Signal received and logged by the recovery node.'
+          : '✓ Signal received. (Export Mode: kept locally until this deployment gains a KV namespace.)';
+        form.reset();
+      } else {
+        status!.textContent = data.error ?? 'Transmission failed.';
+      }
+    } catch {
+      status!.textContent = 'Transmission failed — network error.';
+    }
+  });
+</script>

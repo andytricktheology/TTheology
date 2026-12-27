@@ -1,0 +1,36 @@
+---
+import type { CmsRecord } from '~/lib/types';
+
+interface Props {
+  ep: CmsRecord;
+}
+
+const { ep } = Astro.props;
+const hasEmbed = Boolean(ep.embedUrl);
+---
+
+<article class="glass card-glow" style="overflow:hidden" data-reveal>
+  <div style="display:grid;grid-template-columns:minmax(0,220px) 1fr;gap:1.2rem;padding:1.1rem;align-items:center">
+    <div class="ep-thumb" style="position:relative;border-radius:14px;overflow:hidden">
+      {ep.thumbnail
+        ? <img src={ep.thumbnail as string} alt="" loading="lazy" style="width:100%;aspect-ratio:16/10;object-fit:cover" />
+        : <div style="aspect-ratio:16/10;background:linear-gradient(135deg,var(--brand-end),var(--brand-mid))"></div>}
+      <div style="position:absolute;inset:0;display:grid;place-items:center;background:rgba(4,2,10,.25)">
+        {hasEmbed && (
+          <span style="width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,var(--brand-start),var(--brand-mid));box-shadow:0 0 22px var(--glow);font-size:1rem;color:#fff">▶</span>
+        )}
+      </div>
+    </div>
+    <div style="min-width:0">
+      <div style="display:flex;gap:.6rem;align-items:center;margin-bottom:.5rem;flex-wrap:wrap">
+        <span class="pill pill-brand">EP {String(ep.episodeNumber ?? 0).padStart(2, '0')}</span>
+        <span class="pill">{ep.platform as string}</span>
+        {ep.duration && <span class="pill">{ep.duration as string}</span>}
+      </div>
+      <h3 class="font-display" style="font-size:1.05rem;font-weight:700;margin:0 0 .4rem">
+        <a href={`/p/${ep.slug}`} style="color:var(--text-hi)">{ep.title as string}</a>
+      </h3>
+      <p style="color:var(--text-mid);font-size:.88rem;margin:0">{ep.description as string}</p>
+    </div>
+  </div>
+</article>

@@ -1,0 +1,24 @@
+---
+interface Props {
+  eyebrow: string;
+  title: string;
+  sub?: string;
+  linkHref?: string;
+  linkLabel?: string;
+}
+
+const { eyebrow, title, sub, linkHref, linkLabel } = Astro.props;
+---
+
+<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;margin-bottom:1.6rem" data-reveal>
+  <div>
+    <div class="pill pill-brand" style="margin-bottom:.7rem">{eyebrow}</div>
+    <h2 class="font-display" style="font-size:clamp(1.5rem,3.4vw,2.3rem);font-weight:800;margin:0;letter-spacing:.06em">
+      <span class="gradient-text">{title}</span>
+    </h2>
+    {sub && <p style="color:var(--text-mid);margin:.55rem 0 0;max-width:52ch">{sub}</p>}
+  </div>
+  {linkHref && (
+    <a href={linkHref} class="btn btn-ghost" style="flex:none">{linkLabel ?? 'View all'} →</a>
+  )}
+</div>

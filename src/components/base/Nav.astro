@@ -1,0 +1,64 @@
+---
+import ThemeToggle from './ThemeToggle.astro';
+
+const links = [
+  { href: '/', label: 'Home' },
+  { href: '/blog/', label: 'Blog' },
+  { href: '/podcast/', label: 'Podcast' },
+  { href: '/books/', label: 'Books' },
+  { href: '/merch/', label: 'Merch' },
+  { href: '/about/', label: 'About' },
+  { href: '/connect/', label: 'Connect' },
+];
+
+const path = Astro.url.pathname;
+const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
+---
+
+<header class="glass" style="position:sticky;top:14px;z-index:50;margin:14px 16px 0;border-radius:999px;display:flex;align-items:center;gap:1.2rem;padding:.55rem 1.1rem;">
+  <a href="/" style="display:flex;align-items:center;gap:.65rem;flex:none">
+    <img src="/favicon.png" alt="Trick Theology" style="width:38px;height:38px;border-radius:10px;box-shadow:0 0 16px var(--glow)" />
+    <span class="font-display gradient-text" style="font-weight:800;font-size:.82rem;letter-spacing:.2em">
+      TRICK&nbsp;THEOLOGY
+    </span>
+  </a>
+
+  <nav class="nav-links" style="display:flex;gap:.2rem;margin:0 auto;overflow-x:auto">
+    {links.map((l) => (
+      <a
+        href={l.href}
+        class="pill"
+        data-nav={l.href}
+        style={`
+          ${isActive(l.href) ? 'color:#fff;background:linear-gradient(120deg,var(--brand-start),var(--brand-mid));border-color:transparent;box-shadow:0 4px 14px -4px var(--glow)' : ''}
+        `}
+      >
+        {l.label}
+      </a>
+    ))}
+  </nav>
+
+  <ThemeToggle />
+  <a
+    href="/admin/login"
+    class="pill pill-brand"
+    style="white-space:nowrap;flex:none"
+    aria-label="Enter Veilcipher"
+  >
+    ⬡ Veilcipher
+  </a>
+</header>
+
+<style>
+  .nav-links {
+    scrollbar-width: none;
+  }
+  .nav-links::-webkit-scrollbar {
+    display: none;
+  }
+  @media (max-width: 900px) {
+    .nav-links {
+      display: none;
+    }
+  }
+</style>

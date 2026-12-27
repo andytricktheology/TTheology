@@ -1,0 +1,309 @@
+---
+import { parseCookie, sessionConfig, verifySessionToken } from '~/lib/session';
+
+// Already authenticated? Straight to the dashboard.
+const { secret } = sessionConfig();
+const cookie = Astro.request.headers.get('Cookie');
+const token = parseCookie(cookie ?? undefined, 'tt_session');
+const session = await verifySessionToken(token, secret);
+if (session) {
+  return Astro.redirect('/admin/dashboard');
+}
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Veilcipher Login | Trick Theology</title>
+    <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <script is:inline>
+      (() => {
+        const t = localStorage.getItem('tt_theme');
+        if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+      })();
+    </script>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;600;700&display=swap');
+
+      :root {
+        --brand-start: #c900ff;
+        --brand-mid: #7a1cf0;
+        --brand-end: #330040;
+        --accent: #00e5ff;
+        --font-display: 'Orbitron', sans-serif;
+        --font-body: 'Exo 2', system-ui, sans-serif;
+        --bg-0: #060312;
+        --bg-1: #0b0618;
+        --surface: rgba(255, 255, 255, 0.05);
+        --border: rgba(255, 255, 255, 0.1);
+        --text-hi: #f7f3ff;
+        --text-mid: rgba(247, 243, 255, 0.72);
+        --text-low: rgba(247, 243, 255, 0.45);
+        --glow: rgba(201, 0, 255, 0.35);
+        --grid-line: rgba(255, 255, 255, 0.045);
+        color-scheme: dark;
+      }
+
+      [data-theme='light'] {
+        --bg-0: #f6f4fb;
+        --bg-1: #efeaf7;
+        --surface: rgba(255, 255, 255, 0.66);
+        --border: rgba(51, 0, 64, 0.12);
+        --text-hi: #1d0f2e;
+        --text-mid: rgba(29, 15, 46, 0.72);
+        --text-low: rgba(29, 15, 46, 0.48);
+        --glow: rgba(122, 28, 240, 0.25);
+        --grid-line: rgba(51, 0, 64, 0.05);
+        color-scheme: light;
+      }
+
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        font-family: var(--font-body);
+        background:
+          radial-gradient(50rem 32rem at 15% -10%, rgba(122, 28, 240, 0.45), transparent 60%),
+          radial-gradient(44rem 30rem at 90% 0%, rgba(201, 0, 255, 0.4), transparent 62%),
+          var(--bg-0);
+        color: var(--text-hi);
+      }
+      body::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        background-image:
+          linear-gradient(var(--grid-line) 1px, transparent 1px),
+          linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+        background-size: 56px 56px;
+        mask-image: radial-gradient(60rem 30rem at 50% 0%, black, transparent 80%);
+        -webkit-mask-image: radial-gradient(60rem 30rem at 50% 0%, black, transparent 80%);
+        pointer-events: none;
+      }
+
+      .login-card {
+        width: min(430px, calc(100vw - 2.5rem));
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 26px;
+        backdrop-filter: blur(24px);
+        -webkit-backdrop-filter: blur(24px);
+        box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(201, 0, 255, 0.08) inset;
+        padding: 2.4rem 2.2rem;
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+        animation: cardIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+
+      @keyframes cardIn {
+        from { opacity: 0; transform: translateY(18px) scale(0.98); }
+      }
+
+      .login-card::before {
+        content: '';
+        position: absolute;
+        inset: 0 0 auto 0;
+        height: 3px;
+        background: linear-gradient(90deg, transparent, var(--brand-start), var(--accent), transparent);
+      }
+
+      .logo {
+        width: 74px;
+        height: 74px;
+        margin: 0 auto 1.2rem;
+        border-radius: 20px;
+        box-shadow: 0 0 30px var(--glow);
+      }
+
+      h1 {
+        font-family: var(--font-display);
+        font-size: 1rem;
+        font-weight: 900;
+        letter-spacing: 0.3em;
+        margin: 0 0 0.4rem;
+        background: linear-gradient(92deg, var(--text-hi), var(--brand-start) 70%, var(--accent));
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+
+      .sub {
+        color: var(--text-low);
+        font-size: 0.86rem;
+        margin: 0 0 1.8rem;
+      }
+
+      .field { text-align: left; margin-bottom: 1rem; }
+      .field label {
+        display: block;
+        font-family: var(--font-display);
+        font-size: 0.62rem;
+        font-weight: 700;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--text-low);
+        margin-bottom: 0.45rem;
+      }
+      .field input {
+        width: 100%;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 0.8rem 1rem;
+        color: var(--text-hi);
+        font-family: var(--font-body);
+        font-size: 0.95rem;
+        outline: none;
+        transition: border-color 0.25s, box-shadow 0.25s;
+      }
+      .field input:focus {
+        border-color: var(--brand-start);
+        box-shadow: 0 0 0 3px var(--glow);
+      }
+
+      .go {
+        width: 100%;
+        margin-top: 0.6rem;
+        font-family: var(--font-display);
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        padding: 0.95rem;
+        border: none;
+        border-radius: 999px;
+        color: #fff;
+        background: linear-gradient(120deg, var(--brand-start), var(--brand-mid) 55%, var(--brand-end));
+        background-size: 160% 100%;
+        box-shadow: 0 10px 30px -10px var(--glow), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+        cursor: pointer;
+        transition: transform 0.25s, box-shadow 0.25s;
+      }
+      .go:hover {
+        transform: translateY(-2px);
+        background-position: 90% 0;
+      }
+      .go:disabled { opacity: 0.6; cursor: wait; transform: none; }
+
+      .error {
+        display: none;
+        margin-top: 1rem;
+        padding: 0.7rem 1rem;
+        border-radius: 12px;
+        background: rgba(255, 70, 90, 0.12);
+        border: 1px solid rgba(255, 70, 90, 0.4);
+        color: #ff8a97;
+        font-size: 0.85rem;
+        text-align: left;
+      }
+
+      .node {
+        margin-top: 1.4rem;
+        font-family: var(--font-display);
+        font-size: 0.56rem;
+        letter-spacing: 0.22em;
+        color: var(--text-low);
+      }
+
+      .theme-btn {
+        position: absolute;
+        top: 1rem;
+        right: 1rem;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        color: var(--text-mid);
+      }
+    </style>
+  </head>
+  <body>
+    <form class="login-card" id="login-form">
+      <button type="button" class="theme-btn" id="theme-toggle" aria-label="Toggle theme">
+        <svg data-icon="moon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="display:none"><path d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z" /></svg>
+        <svg data-icon="sun" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></svg>
+      </button>
+      <img src="/favicon.png" alt="Trick Theology" class="logo" />
+      <h1>VEILCIPHER</h1>
+      <p class="sub">Authentication gate of the unsealed network.</p>
+
+      <div class="field">
+        <label for="lc-email">Operator email</label>
+        <input id="lc-email" name="email" type="email" autocomplete="username" required placeholder="admin@gmail.com" />
+      </div>
+      <div class="field">
+        <label for="lc-pass">Cipher key</label>
+        <input id="lc-pass" name="password" type="password" autocomplete="current-password" required placeholder="••••••••" />
+      </div>
+
+      <button class="go" id="lc-go" type="submit">Unseal →</button>
+      <div class="error" id="lc-error"></div>
+      <div class="node">TRICK-THEOLOGY-RECOVERY-NODE-2025 · LOCKOUT AFTER 5 FAILURES</div>
+    </form>
+
+    <script is:inline>
+      (() => {
+        const root = document.documentElement;
+        const btn = document.getElementById('theme-toggle');
+        function syncIcons() {
+          const dark = root.getAttribute('data-theme') !== 'light';
+          btn.querySelector('[data-icon="moon"]').style.display = dark ? 'block' : 'none';
+          btn.querySelector('[data-icon="sun"]').style.display = dark ? 'none' : 'block';
+        }
+        btn.addEventListener('click', () => {
+          const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+          root.setAttribute('data-theme', next);
+          localStorage.setItem('tt_theme', next);
+          syncIcons();
+        });
+        syncIcons();
+
+        const form = document.getElementById('login-form');
+        const err = document.getElementById('lc-error');
+        const go = document.getElementById('lc-go');
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          err.style.display = 'none';
+          go.disabled = true;
+          go.textContent = 'Decrypting…';
+          try {
+            const res = await fetch('/api/admin/login', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                email: form.email.value,
+                password: form.password.value,
+              }),
+            });
+            const data = await res.json();
+            if (data.ok) {
+              go.textContent = 'Unsealed ✓';
+              location.replace('/admin/dashboard');
+            } else {
+              err.textContent = data.error ?? 'Authentication failed.';
+              err.style.display = 'block';
+              go.disabled = false;
+              go.textContent = 'Unseal →';
+            }
+          } catch {
+            err.textContent = 'Network error — the recovery node did not answer.';
+            err.style.display = 'block';
+            go.disabled = false;
+            go.textContent = 'Unseal →';
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

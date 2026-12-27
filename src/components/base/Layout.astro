@@ -1,0 +1,64 @@
+---
+import '../../styles/global.css';
+import Nav from './Nav.astro';
+import Footer from './Footer.astro';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const {
+  title = 'Trick Theology | Unlocking Biblical Secrets',
+  description = 'Trick Theology — a digital sentinel at the crossroads of ancient wisdom and futuristic technology. We analyze prophecy, decode theological manipulations, and follow the biblical names and codes that structure our world.',
+} = Astro.props;
+
+const { site } = Astro;
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    {site && <meta property="og:url" content={new URL(Astro.url.pathname, site)} />}
+    <!-- set theme before paint to avoid flash -->
+    <script is:inline>
+      (() => {
+        const t = localStorage.getItem('tt_theme');
+        if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+      })();
+    </script>
+  </head>
+  <body>
+    <div class="mesh-backdrop" aria-hidden="true"></div>
+    <Nav />
+    <main style="max-width:1240px;margin:0 auto;min-height:60vh;padding:2rem 0 5rem;width:100%">
+      <slot />
+    </main>
+    <Footer />
+    <script>
+      const io = new IntersectionObserver(
+        (entries) => {
+          for (const e of entries) if (e.isIntersecting) {
+            e.target.classList.add('in');
+            io.unobserve(e.target);
+          }
+        },
+        { threshold: 0.12 }
+      );
+      document.querySelectorAll('[data-reveal]').forEach((el, i) => {
+        el.style.transitionDelay = `${(i % 4) * 60}ms`;
+        io.observe(el);
+      });
+    </script>
+  </body>
+</html>

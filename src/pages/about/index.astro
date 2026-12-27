@@ -1,0 +1,56 @@
+---
+import Layout from '~/components/base/Layout.astro';
+import { mergedCollection, kvsFromAstro } from '~/lib/cms';
+
+const kvs = kvsFromAstro(Astro);
+const pages = await mergedCollection('pages', kvs);
+const about = pages.find((p) => p.slug === 'about') ?? pages[0];
+---
+
+<Layout
+  title="About | Trick Theology"
+  description={(about?.seoExcerpt as string) ?? 'About Trick Theology — a digital sentinel at the crossroads of ancient wisdom and futuristic technology.'}
+>
+  <section style="margin-bottom:2rem" data-reveal>
+    <div class="pill pill-brand" style="margin-bottom:.9rem">POST TYPE · tt_pages</div>
+    <h1 class="font-display" style="font-size:clamp(1.8rem,4vw,2.6rem);font-weight:900;margin:0">
+      <span class="gradient-text">{about?.title ?? 'About'}</span>
+    </h1>
+  </section>
+
+  {about?.featuredImage && (
+    <div class="glass" style="overflow:hidden;margin-bottom:2.4rem" data-reveal>
+      <img src={about.featuredImage as string} alt="" style="width:100%;aspect-ratio:21/8;object-fit:cover" />
+    </div>
+  )}
+
+  <div class="glass" style="padding:2rem 2.4rem;max-width:46rem" data-reveal>
+    <div class="page-content">{about?.content ? <Fragment set:html={about.content as string} /> : null}</div>
+  </div>
+</Layout>
+
+<style>
+  .page-content h1, .page-content h2, .page-content h3 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: .05em;
+    margin: 1.6em 0 .6em;
+  }
+  .page-content h1 { font-size: 1.5rem; margin-top: 0; }
+  .page-content h2 { font-size: 1.2rem; }
+  .page-content p { color: var(--text-mid); margin: 0 0 1em; }
+  .page-content blockquote {
+    border-left: 3px solid var(--brand-start);
+    background: var(--surface);
+    padding: 1rem 1.2rem;
+    border-radius: 0 14px 14px 0;
+    margin: 1.4em 0;
+    font-style: italic;
+    color: var(--text-hi);
+    box-shadow: 0 0 24px var(--glow-soft);
+  }
+  .page-content ul { color: var(--text-mid); padding-left: 1.2em; }
+  .page-content li { margin-bottom: .45em; }
+  .page-content strong { color: var(--text-hi); }
+  .page-content em { color: var(--text-hi); }
+</style>

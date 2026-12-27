@@ -1,0 +1,140 @@
+---
+import Layout from '~/components/base/Layout.astro';
+import { mergedCollection, contentHtml, kvsFromAstro } from '~/lib/cms';
+
+const kvs = kvsFromAstro(Astro);
+const [posts, comments] = await Promise.all([
+  mergedCollection('posts', kvs),
+  mergedCollection('comments', kvs),
+]);
+
+const post = posts.find((p) => p.slug === Astro.params.slug || p.id === Astro.params.slug);
+
+if (!post) {
+  return Astro.redirect('/blog/', 404);
+}
+
+const approved = comments.filter((c) => c.postId === post.slug && c.status === 'approved');
+const postSlug = post.slug ?? post.id;
+const date = new Date(post.date as string).toLocaleDateString('en-US', {
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+});
+---
+
+<Layout title={`${post.title} | Trick Theology`} description={post.excerpt as string}>
+  <article style="max-width:46rem;margin:0 auto">
+    <header style="margin-bottom:2rem">
+      <div style="display:flex;gap:.5rem;align-items:center;margin-bottom:1rem;flex-wrap:wrap">
+        <span class="pill pill-cyan">{post.category as string}</span>
+        <span class="pill">{date}</span>
+        {((post.tags as string[]) ?? []).map((t) => <span class="pill">{t}</span>)}
+      </div>
+      <h1 class="font-display wipe-text" style="font-size:clamp(1.7rem,4.4vw,2.7rem);font-weight:900;line-height:1.2;margin:0">
+        <span class="gradient-text">{post.title as string}</span>
+      </h1>
+      <p style="color:var(--text-mid);font-size:1.08rem;margin:1rem 0 0">{post.excerpt as string}</p>
+    </header>
+
+    {post.image && (
+      <div class="glass" style="overflow:hidden;margin-bottom:2rem" data-reveal>
+        <img src={post.image as string} alt="" style="width:100%;aspect-ratio:21/9;object-fit:cover" />
+      </div>
+    )}
+
+    <div class="glass" style="padding:2rem 2.2rem" data-reveal>
+      <div class="post-content">{post.content ? <Fragment set:html={post.content as string} /> : null}</div>
+    </div>
+
+    <!-- COMMENTS -->
+    <section style="margin:3rem 0 0" data-reveal>
+      <h2 class="font-display" style="font-size:1.15rem;font-weight:800;letter-spacing:.08em;margin:0 0 1.2rem">
+        <span class="gradient-text">Transmissions</span> <span style="color:var(--text-low);font-size:.8rem">({approved.length} verified)</span>
+      </h2>
+
+      <div style="display:grid;gap:.9rem;margin-bottom:1.8rem">
+        {approved.length === 0 && (
+          <p style="color:var(--text-low)">No verified transmissions on this entry yet.</p>
+        )}
+        {approved.map((c) => (
+          <div class="glass" style="padding:1rem 1.2rem">
+            <div style="display:flex;justify-content:space-between;gap:1rem;margin-bottom:.4rem">
+              <strong class="font-display" style="font-size:.72rem;letter-spacing:.1em;color:var(--accent)">{c.user as string}</strong>
+              <span style="font-size:.72rem;color:var(--text-low)">{new Date(c.date as string).toLocaleDateString()}</span>
+            </div>
+            <p style="margin:0;color:var(--text-mid);font-size:.92rem">{c.text as string}</p>
+          </div>
+        ))}
+      </div>
+
+      <form id="comment-form" class="glass" style="padding:1.3rem">
+        <div class="field">
+          <label for="c-user">Your name / email</label>
+          <input id="c-user" name="user" required maxlength="80" placeholder="truth_seeker@gmail.com" />
+        </div>
+        <div class="field" style="margin:.9rem 0 1.1rem">
+          <label for="c-text">Transmission</label>
+          <textarea id="c-text" name="text" rows="3" required maxlength="2000" placeholder="Add to the record…"></textarea>
+        </div>
+        <button class="btn btn-primary" type="submit">Submit for verification</button>
+        <p id="comment-status" style="font-size:.8rem;color:var(--text-low);margin:.8rem 0 0"></p>
+      </form>
+    </section>
+  </article>
+</Layout>
+
+<style>
+  .post-content h1, .post-content h2, .post-content h3 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: .04em;
+    margin: 1.6em 0 .6em;
+  }
+  .post-content h2 { font-size: 1.25rem; }
+  .post-content h3 { font-size: 1.05rem; }
+  .post-content p { color: var(--text-mid); margin: 0 0 1em; }
+  .post-content blockquote {
+    border-left: 3px solid var(--brand-start);
+    background: var(--surface);
+    padding: 1rem 1.2rem;
+    border-radius: 0 14px 14px 0;
+    margin: 1.4em 0;
+    font-style: italic;
+    color: var(--text-hi);
+    box-shadow: 0 0 24px var(--glow-soft);
+  }
+  .post-content ul { color: var(--text-mid); padding-left: 1.2em; }
+  .post-content li { margin-bottom: .4em; }
+  .post-content a { color: var(--accent); text-decoration: underline; }
+  .post-content code { background: var(--surface-strong); padding: .15em .45em; border-radius: 6px; font-size: .88em; }
+  .post-content hr { border: none; height: 1px; background: var(--border-strong); margin: 2em 0; }
+  .post-content strong { color: var(--text-hi); }
+</style>
+
+<script>
+  const form = document.getElementById('comment-form') as HTMLFormElement;
+  const status = document.getElementById('comment-status');
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    status!.textContent = 'Transmitting…';
+    try {
+      const res = await fetch('/api/comments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          postId: postSlug,
+          user: form.user.value,
+          text: form.text.value,
+        }),
+      });
+      const data = await res.json();
+      status!.textContent = data.ok
+        ? '✓ Transmission received — pending verification by the node.'
+        : data.error ?? 'Transmission failed.';
+      if (data.ok) form.reset();
+    } catch {
+      status!.textContent = 'Transmission failed — network error.';
+    }
+  });
+</script>

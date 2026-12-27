@@ -1,0 +1,45 @@
+---
+import type { CmsRecord } from '~/lib/types';
+
+interface Props {
+  post: CmsRecord;
+}
+
+const { post } = Astro.props;
+const date = new Date(post.date as string).toLocaleDateString('en-US', {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+});
+---
+
+<article class="glass card-glow" style="overflow:hidden;display:flex;flex-direction:column" data-reveal>
+  {post.image ? (
+    <a href={`/blog/${post.slug}`} class="post-thumb" style="display:block;position:relative;overflow:hidden">
+      <img src={post.image as string} alt={post.title as string} loading="lazy"
+        style="width:100%;aspect-ratio:16/9;object-fit:cover;transition:transform .6s cubic-bezier(.22,1,.36,1)" />
+    </a>
+  ) : null}
+  <div style="padding:1.2rem 1.3rem 1.4rem;display:flex;flex-direction:column;gap:.6rem;flex:1">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:.6rem">
+      <span class="pill pill-cyan">{post.category as string}</span>
+      <span class="font-display" style="font-size:.66rem;color:var(--text-low);letter-spacing:.12em">{date}</span>
+    </div>
+    <h3 class="font-display" style="font-size:1.08rem;font-weight:700;margin:0;line-height:1.35">
+      <a href={`/blog/${post.slug}`} style="color:var(--text-hi);transition:color .2s">{post.title as string}</a>
+    </h3>
+    <p style="color:var(--text-mid);font-size:.9rem;margin:0;flex:1">{post.excerpt as string}</p>
+    <div style="display:flex;gap:.45rem;flex-wrap:wrap">
+      {((post.tags as string[]) ?? []).slice(0, 3).map((t) => (
+        <span class="pill" style="font-size:.56rem">{t}</span>
+      ))}
+      <a class="pill" style="margin-left:auto;color:var(--accent)" href={`/blog/${post.slug}`}>Read →</a>
+    </div>
+  </div>
+</article>
+
+<style>
+  .post-thumb:hover img {
+    transform: scale(1.05);
+  }
+</style>
