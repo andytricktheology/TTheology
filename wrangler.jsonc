@@ -1,6 +1,6 @@
 {
   // Cloudflare Pages config for Trick Theology (Astro SSR).
-  "name": "trick-theology",
+  "name": "ttheology",
   "compatibility_date": "2025-06-01",
   "pages_build_output": "dist",
   "build_command": "npm run build",
