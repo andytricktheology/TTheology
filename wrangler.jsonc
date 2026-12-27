@@ -1,24 +1,6 @@
 {
-  // Cloudflare Pages config for Trick Theology (Astro SSR).
   "name": "ttheology",
   "compatibility_date": "2025-06-01",
   "pages_build_output": "dist",
-  "build_command": "npm run build",
-  // To make the dashboard fully editable in production, create a KV
-  // namespace (wrangler kv:namespace create trick-theology-cms) and add
-  // its id here. Without it, the site runs in read-only "export" mode.
-  "bindings": [
-    {
-      "type": "kv",
-      "id": "REPLACE_WITH_KV_NAMESPACE_ID",
-      "binding": "CMS_KV"
-    },
-    {
-      // Used by @astrojs/cloudflare's built-in session store
-      // (wrangler kv:namespace create trick-theology-sessions)
-      "type": "kv",
-      "id": "REPLACE_WITH_SESSION_KV_NAMESPACE_ID",
-      "binding": "SESSION"
-    }
-  ]
+  "build_command": "npm run build"
 }
