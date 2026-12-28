@@ -44,13 +44,17 @@ function parseParts(params: Record<string, string | undefined>): [CollectionName
 /** GET /api/cms/:collection[/:id] — list a post type, or one record. */
 export const GET: APIRoute = async ({ params }) => {
   const [col, id] = parseParts(params);
-  if (!col || !VALID.includes(col)) return json({ error: 'Unknown collection' }, 404);
-  const records = await mergedCollection(col, kvs());
+  if (!col || !VALID.includes(col)) return json({ ok: false, error: 'Unknown collection' }, 404);
+  const store = kvs();
+  const records = await mergedCollection(col, store);
+  const mode = store ? 'kv' : 'static';
   if (id) {
     const rec = records.find((r) => r.id === id);
-    return rec ? json(rec) : json({ error: 'Not found' }, 404);
+    return rec
+      ? json({ ok: true, mode, record: rec })
+      : json({ ok: false, error: 'Not found' }, 404);
   }
-  return json(records);
+  return json({ ok: true, mode, records, [col]: records });
 };
 
 interface WriteBody {
@@ -91,16 +95,23 @@ export const POST: APIRoute = async ({ params, request }) => {
     return json({ ok: false, error: 'Invalid JSON body' }, 400);
   }
 
-  const id = sanitizeId(body.id || String(body.data?.title || 'item') || crypto.randomUUID());
+  // Tolerate both { data: {...}, content } and flat { title, content, ... } bodies.
+  const data = body.data ?? body;
+  const id = sanitizeId(body.id || String(data.title || 'item') || crypto.randomUUID());
   const entry: CmsOverlayEntry = {
     id,
     op: 'added',
-    data: body.data ?? {},
+    data,
     content: body.content,
     updatedAt: new Date().toISOString(),
   };
   await writeOverlayEntry(store, col, entry);
-  return json({ ok: true, id });
+  return json({
+    ok: true,
+    mode: 'kv',
+    id,
+    record: { id, ...entry.data, content: entry.content, updatedAt: entry.updatedAt },
+  });
 };
 
 /** PUT /api/cms/:collection/:id — update. */
@@ -120,15 +131,17 @@ export const PUT: APIRoute = async ({ params, request }) => {
     return json({ ok: false, error: 'Invalid JSON body' }, 400);
   }
 
+  // Tolerate both { data: {...}, content } and flat { title, content, ... } bodies.
+  const data = body.data ?? body;
   const entry: CmsOverlayEntry = {
     id: sanitizeId(id),
     op: 'updated',
-    data: body.data ?? {},
+    data,
     content: body.content,
     updatedAt: new Date().toISOString(),
   };
   await writeOverlayEntry(store, col, entry);
-  return json({ ok: true, id: entry.id });
+  return json({ ok: true, mode: 'kv', id: entry.id, record: entry });
 };
 
 /** DELETE /api/cms/:collection/:id — remove (source files stay untouched; overlay delete). */
@@ -147,5 +160,5 @@ export const DELETE: APIRoute = async ({ params, request }) => {
     updatedAt: new Date().toISOString(),
   };
   await writeOverlayEntry(store, col, entry);
-  return json({ ok: true, id: entry.id });
+  return json({ ok: true, mode: 'kv', id: entry.id, record: entry });
 };

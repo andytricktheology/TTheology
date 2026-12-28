@@ -605,9 +605,10 @@ function openCreate(col) {
       rec.id = slugify(rec.title ?? `item-${Date.now()}`);
       const payload = buildPayload(col, rec);
       return apiWrite('POST', `/api/cms/${col}`, payload, (res) => {
-        if (res.ok) {
+        if (res.ok && res.mode === 'kv') {
           closeModal();
-          state[def.storage].unshift(rec);
+          const record = res.record ?? rec;
+          state[def.storage].unshift(record);
           toast('success', `${def.noun} created`, `“${rec.title}” is now live on the network.`);
           updateBadges();
           renderCollection(col);
@@ -637,9 +638,9 @@ function openEdit(col, id) {
       rec2.updatedAt = new Date().toISOString();
       const payload = buildPayload(col, rec2, rec.id);
       return apiWrite('PUT', `/api/cms/${col}/${encodeURIComponent(rec.id)}`, payload, (res) => {
-        if (res.ok) {
+        if (res.ok && res.mode === 'kv') {
           closeModal();
-          Object.assign(rec, rec2);
+          Object.assign(rec, res.record ?? rec2);
           toast('success', `${def.noun} updated`, `“${rec2.title ?? rec2.slug}” re-synced to the node.`);
           renderCollection(col);
           if (col === 'posts') updateBadges();
