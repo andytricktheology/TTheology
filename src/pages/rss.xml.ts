@@ -37,7 +37,7 @@ export const GET: APIRoute = async (context) => {
   <channel>
     <title>Trick Theology | Unlocking Biblical Secrets</title>
     <link>${site}</link>
-    <description>Research entries and broadcast episodes from the unsealed network.</description>
+    <description>Research entries and broadcast episodes from the TRICK THEOLOGY.</description>
     <atom:link href="${site}/rss.xml" rel="self" type="application/rss+xml"/>
     <language>en</language>
     <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>

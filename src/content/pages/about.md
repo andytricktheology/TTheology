@@ -27,10 +27,10 @@ and codes that structure our world.
 Our methodology focuses on strictly analytical biblical research. We strip
 away denominational bias to reveal the raw prophetic timeline as intended
 by the ancient scribes. This transition from "belief" to "evidence" is the
-core of our unsealed network.
+core of our TRICK THEOLOGY.
 
 - **Analyze, don't assume.** Every claim ships with a verification path.
 - **Evidence, not belief.** The transition from "belief" to "evidence" is
-  the core of our unsealed network.
+  the core of our TRICK THEOLOGY.
 - **The trick is the technology.** Institutions move meaning; we read the
   movement.
