@@ -1,9 +1,14 @@
 /**
  * VeilCipher session — signed, HttpOnly admin cookies.
  *
- * Credentials default to the original site's recovery node values
- * (admin@gmail.com / veilcipher) and are overridable via env vars.
+ * Credentials come from runtime env vars (ADMIN_EMAIL / ADMIN_PASSWORD /
+ * SESSION_SECRET) declared in astro.config.mjs's `env.schema`. On Cloudflare
+ * they are set in the dashboard's "Variables and Secrets" and reach this code
+ * via the @astrojs/cloudflare getEnv bridge. There are no in-repo defaults;
+ * when unset, `isConfigured()` is false and the admin APIs respond 503.
  */
+
+import { ADMIN_EMAIL, ADMIN_PASSWORD, SESSION_SECRET } from 'astro:env/server';
 
 export const SESSION_COOKIE = 'tt_session';
 const TTL_SECONDS = 7 * 24 * 60 * 60;
@@ -17,9 +22,9 @@ type KvLike = {
 };
 
 export function sessionConfig() {
-  const secret = (import.meta.env.SESSION_SECRET as string | undefined)?.trim();
-  const email = (import.meta.env.ADMIN_EMAIL as string | undefined)?.trim();
-  const password = (import.meta.env.ADMIN_PASSWORD as string | undefined);
+  const secret = (SESSION_SECRET as string | undefined)?.trim();
+  const email = (ADMIN_EMAIL as string | undefined)?.trim();
+  const password = ADMIN_PASSWORD;
   return { secret, email, password };
 }
 

@@ -1,9 +1,10 @@
 ---
+import { ADMIN_PATH } from 'astro:env/server';
 import { parseCookie, sessionConfig, verifySessionToken } from '~/lib/session';
 
 // Already authenticated? Straight to the dashboard.
 const { secret } = sessionConfig();
-const adminPath = (import.meta.env.ADMIN_PATH as string | undefined)?.replace(/^\/+|\/+$/g, '') || 'veilcipher-gate';
+const adminPath = (ADMIN_PATH as string | undefined)?.replace(/^\/+|\/+$/g, '') || 'veilcipher-gate';
 const cookie = Astro.request.headers.get('Cookie');
 const token = parseCookie(cookie ?? undefined, 'tt_session');
 const session = await verifySessionToken(token, secret);

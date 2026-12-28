@@ -1,8 +1,9 @@
 import { defineMiddleware } from 'astro:middleware';
+import { ADMIN_PATH } from 'astro:env/server';
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const pathname = context.url.pathname;
-  const adminPath = (import.meta.env.ADMIN_PATH as string | undefined)?.replace(/^\/+|\/+$/g, '') || 'veilcipher-gate';
+  const adminPath = (ADMIN_PATH as string | undefined)?.replace(/^\/+|\/+$/g, '') || 'veilcipher-gate';
 
   // Allow internally rewritten admin requests.
   if (context.locals?.adminRewrite) {

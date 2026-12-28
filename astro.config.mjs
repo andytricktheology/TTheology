@@ -46,14 +46,48 @@ if (!useProxy) {
 }
 
 // Trick Theology - Astro 5 edition
-// Deploys to Cloudflare Pages via the @astrojs/cloudflare adapter.
-// The CMS layer persists edits in a Cloudflare KV binding (CMS_KV) so the
-// dashboard can do real CRUD; without a binding the site degrades gracefully
-// to a read-only "export" mode.
+// Deploys to a Cloudflare Worker (wrangler.jsonc) via the @astrojs/cloudflare
+// adapter. The CMS layer persists edits in a Cloudflare KV binding (CMS_KV) so
+// the dashboard can do real CRUD; without a binding the site degrades
+// gracefully to a read-only "export" mode.
 export default defineConfig({
   site: 'https://tricktheology.com',
   output: 'server',
   adapter: cloudflare({ platformProxy: { enabled: useProxy } }),
+  // Admin credentials / session config. With the Cloudflare adapter these keys
+  // are read lazily at RUNTIME from the Worker's env bindings (the dashboard's
+  // "Variables and Secrets") via the adapter's getEnv bridge - they are NOT
+  // inlined at build time. Access them in server code with
+  // `import { env } from 'astro:env/server'`. All are optional, so the build
+  // succeeds without them; admin routes 503 "Admin not configured" when unset.
+  env: {
+    schema: {
+      ADMIN_EMAIL: {
+        context: 'server',
+        access: 'secret',
+        type: 'string',
+        optional: true,
+      },
+      ADMIN_PASSWORD: {
+        context: 'server',
+        access: 'secret',
+        type: 'string',
+        optional: true,
+      },
+      SESSION_SECRET: {
+        context: 'server',
+        access: 'secret',
+        type: 'string',
+        optional: true,
+      },
+      ADMIN_PATH: {
+        context: 'server',
+        access: 'public',
+        type: 'string',
+        optional: true,
+      },
+    },
+  },
   integrations: [
     sitemap({
       serialize(item) {
