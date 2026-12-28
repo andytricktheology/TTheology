@@ -89,18 +89,8 @@ export default defineConfig({
     },
   },
   integrations: [
-    sitemap({
-      serialize(item) {
-        // Skip admin paths (dashboard, login) from the sitemap
-        if (item.loc && item.loc.startsWith('https://tricktheology.com/admin/')) {
-          return null;
-        }
-        return {
-          ...item,
-          images: item.page && item.page?.image ? [item.page.image] : undefined,
-        };
-      },
-    }),
+    // sitemap disabled - using manual sitemap in public/
+    // Uncomment if you want to re-enable: sitemap({}),
   ],
   // Cloudflare KV binding used by the CMS API routes.
   // Create it in wrangler.jsonc: { "type": "kv", "binding": "CMS_KV", "id": "..." }

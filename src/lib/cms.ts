@@ -13,12 +13,18 @@ import type { CmsOverlayEntry, CmsRecord, CollectionName } from './types';
  */
 
 export const KV_KEY = (col: CollectionName) => `cms:${col}`;
+export const KV_ENTRY_KEY = (col: CollectionName, id: string) => `cms:${col}:${id}`;
 
 /** Minimal KV surface used by the CMS layer (matches @cloudflare/workers-types KVNamespace). */
 export type KvStore = {
   get(key: string, type?: 'json' | 'text'): Promise<unknown>;
   put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
   delete(key: string): Promise<void>;
+  list(options?: {
+    prefix?: string;
+    cursor?: string;
+    limit?: number;
+  }): Promise<{ keys: { name: string }[]; listComplete: boolean; cursor?: string }>;
 };
 
 /** Read the KV binding out of an Astro request context (public pages + API routes). */
@@ -73,6 +79,26 @@ function fileKv(): KvStore {
       delete data[key];
       save(data);
     },
+    async list(options?: { prefix?: string; cursor?: string; limit?: number }) {
+      const data = load();
+      const prefix = options?.prefix ?? '';
+      const keys = Object.keys(data)
+        .filter((k) => k.startsWith(prefix))
+        .sort();
+      let start = 0;
+      if (options?.cursor) {
+        const idx = keys.indexOf(options.cursor);
+        start = idx >= 0 ? idx + 1 : keys.length;
+      }
+      const limit = options?.limit ?? 1000;
+      const page = keys.slice(start, start + limit);
+      const listComplete = start + page.length >= keys.length;
+      return {
+        keys: page.map((name) => ({ name })),
+        listComplete,
+        ...(listComplete ? {} : { cursor: page[page.length - 1]?.name ?? '' }),
+      };
+    },
   };
 }
 
@@ -115,14 +141,32 @@ export async function baseCollection(col: CollectionName): Promise<CmsRecord[]> 
     });
 }
 
-/** Read the raw overlay from KV, tolerant of absence. */
+/** Read the raw overlay from KV, tolerant of absence.
+ *
+ * Overlay entries are stored one-per-key (`cms:<col>:<id>`) so concurrent
+ * saves to different records never clobber each other (KV serializes per-key
+ * writes and is ~1 write/sec per key).
+ */
 export async function readOverlay(kvs: KvStore | undefined, col: CollectionName): Promise<CmsOverlayEntry[]> {
   if (!kvs) return [];
+  const entries: CmsOverlayEntry[] = [];
+  const prefix = KV_ENTRY_KEY(col, ''); // 'cms:<col>:'
   try {
-    const raw = await kvs.get(KV_KEY(col), 'json');
-    return Array.isArray(raw) ? raw : [];
+    let listed = await kvs.list({ prefix });
+    for (const key of listed.keys) {
+      const val = await kvs.get(key.name, 'json');
+      if (val) entries.push(val as CmsOverlayEntry);
+    }
+    while (!listed.listComplete) {
+      listed = await kvs.list({ prefix, cursor: listed.cursor });
+      for (const key of listed.keys) {
+        const val = await kvs.get(key.name, 'json');
+        if (val) entries.push(val as CmsOverlayEntry);
+      }
+    }
+    return entries;
   } catch {
-    return [];
+    return entries;
   }
 }
 
@@ -181,8 +225,13 @@ export async function readAll(kvs: KvStore | undefined): Promise<{
 }
 
 /**
- * Write one overlay entry. `null` deletes the record from the overlay
- * (base records are never mutated on disk — only the overlay is).
+ * Write one overlay entry to its own KV key (`cms:<col>:<id>`).
+ *
+ * One key per entry means concurrent saves to different records never
+ * read-modify-write the same key, so they cannot silently clobber each other.
+ * KV serializes writes to the same key (~1 write/sec per key), so rapid
+ * edits to the same record last-write-wins — acceptable for a CMS.
+ * Base records are never mutated — only the overlay is touched.
  */
 export async function writeOverlayEntry(
   kvs: KvStore | undefined,
@@ -190,20 +239,26 @@ export async function writeOverlayEntry(
   entry: CmsOverlayEntry
 ): Promise<boolean> {
   if (!kvs) return false;
-  const current = await readOverlay(kvs, col);
-  const idx = current.findIndex((e) => e.id === entry.id);
-  const next = [...current];
-  if (idx >= 0) next[idx] = entry;
-  else next.push(entry);
-  // remove entries that no longer exist in the base set and were only in overlay
-  await kvs.put(KV_KEY(col), JSON.stringify(next));
+  await kvs.put(KV_ENTRY_KEY(col, entry.id), JSON.stringify(entry));
   return true;
 }
 
 /** Drop the entire overlay for a collection (restore pure source-of-truth). */
 export async function clearOverlay(kvs: KvStore | undefined, col: CollectionName): Promise<void> {
   if (!kvs) return;
-  await kvs.delete(KV_KEY(col));
+  const prefix = KV_ENTRY_KEY(col, ''); // 'cms:<col>:'
+  const names: string[] = [];
+  try {
+    let listed = await kvs.list({ prefix });
+    names.push(...listed.keys.map((k) => k.name));
+    while (!listed.listComplete) {
+      listed = await kvs.list({ prefix, cursor: listed.cursor });
+      names.push(...listed.keys.map((k) => k.name));
+    }
+  } catch {
+    // best effort
+  }
+  for (const name of names) await kvs.delete(name);
 }
 
 /* ------------------------------------------------------------------ */
