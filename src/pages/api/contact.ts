@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { writeOverlayEntry, type CmsOverlayEntry, type KvStore } from '~/lib/cms';
+import { kvsFromAstro, writeOverlayEntry, type CmsOverlayEntry, type KvStore } from '~/lib/cms';
 
 /**
  * POST /api/contact — the /connect form submission.
@@ -37,7 +37,7 @@ export const POST: APIRoute = async ({ request, context }) => {
 
   let kvs: KvStore | undefined;
   try {
-    kvs = (context.cfContext?.env?.CMS_KV ?? undefined) as KvStore | undefined;
+    kvs = kvsFromAstro(context);
   } catch {
     kvs = undefined;
   }

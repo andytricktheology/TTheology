@@ -21,9 +21,10 @@ export type KvStore = {
 
 /** Read the KV binding out of an Astro request context (public pages + API routes). */
 export function kvsFromAstro(
-  context: { cfContext?: { env?: Record<string, unknown> } } | undefined
+  context: unknown
 ): KvStore | undefined {
-  return (context?.cfContext?.env?.CMS_KV ?? undefined) as KvStore | undefined;
+  const ctx = context as { locals?: { runtime?: { env?: Record<string, unknown> } }; cfContext?: { env?: Record<string, unknown> } } | undefined;
+  return (ctx?.locals?.runtime?.env?.CMS_KV ?? ctx?.cfContext?.env?.CMS_KV ?? undefined) as KvStore | undefined;
 }
 
 const COLS: CollectionName[] = [

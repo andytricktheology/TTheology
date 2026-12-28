@@ -10,5 +10,15 @@
   },
   "vars": {
     "ADMIN_EMAIL": "theconquerorisa4313@gmail.com"
-  }
+  },
+  "kv_namespaces": [
+    {
+      "binding": "CMS_KV",
+      "id": "1cc001d7b2bc491b8d45ad8bc368d8af"
+    },
+    {
+      "binding": "SESSION",
+      "id": "83fbf7373695413fa81058b4c24465c2"
+    }
+  ]
 }

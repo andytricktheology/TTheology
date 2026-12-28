@@ -1,6 +1,7 @@
 import type { APIRoute, Context } from 'astro';
 import {
   clearOverlay,
+  kvsFromAstro,
   mergedCollection,
   writeOverlayEntry,
   type CmsOverlayEntry,
@@ -20,7 +21,7 @@ async function requireAuth(request: Request): Promise<boolean> {
 const VALID: CollectionName[] = ['posts', 'podcasts', 'books', 'merch', 'contact', 'comments', 'pages'];
 
 function kvs(ctx?: Context): KvStore | undefined {
-  return (ctx?.cfContext?.env?.CMS_KV ?? undefined) as KvStore | undefined;
+  return kvsFromAstro(ctx);
 }
 
 function json(res: unknown, status = 200): Response {

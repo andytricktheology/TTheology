@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { readAll } from '~/lib/cms';
+import { kvsFromAstro, readAll } from '~/lib/cms';
 import type { KvStore } from '~/lib/cms';
 
 /**
@@ -8,7 +8,7 @@ import type { KvStore } from '~/lib/cms';
  * the same merged data in KV mode.
  */
 export const GET: APIRoute = async (context) => {
-  const kvs = (context.cfContext?.env?.CMS_KV ?? undefined) as KvStore | undefined;
+  const kvs = kvsFromAstro(context);
   const data = await readAll(kvs);
   return new Response(JSON.stringify(data), {
     status: 200,
