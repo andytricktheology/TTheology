@@ -1,6 +1,11 @@
 {
+  "$schema": "node_modules/wrangler/config-schema.json",
   "name": "ttheology",
+  "main": "./dist/_worker.js/index.js",
   "compatibility_date": "2025-06-01",
-  "pages_build_output": "dist",
-  "build_command": "npm run build"
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS"
+  }
 }

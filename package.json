@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "astro build && node scripts/write-assetsignore.mjs",
     "preview": "astro preview",
     "astro": "astro"
   },
@@ -17,7 +17,8 @@
     "shiki": "^3.23.0"
   },
   "devDependencies": {
-    "typescript": "^5.6.0"
+    "typescript": "^5.6.0",
+    "wrangler": "^4.177.0"
   },
   "allowScripts": {
     "workerd": true,
