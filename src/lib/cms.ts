@@ -1,3 +1,5 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { getCollection, render } from 'astro:content';
 import type { CmsOverlayEntry, CmsRecord, CollectionName } from './types';
 
@@ -24,7 +26,54 @@ export function kvsFromAstro(
   context: unknown
 ): KvStore | undefined {
   const ctx = context as { locals?: { runtime?: { env?: Record<string, unknown> } }; cfContext?: { env?: Record<string, unknown> } } | undefined;
-  return (ctx?.locals?.runtime?.env?.CMS_KV ?? ctx?.cfContext?.env?.CMS_KV ?? undefined) as KvStore | undefined;
+  const bound = (ctx?.locals?.runtime?.env?.CMS_KV ?? ctx?.cfContext?.env?.CMS_KV ?? undefined) as KvStore | undefined;
+  if (bound) return bound;
+  // Local dev fallback: `astro dev` runs with no KV bindings, so fall back to a JSON
+  // file on disk instead of the dashboard's file-export (download) mode.
+  if (!import.meta.env.DEV) return undefined;
+  return fileKv();
+}
+
+const FILE_KV_FILE = '.data/cms-kv.json';
+
+/** Dev-only KV replacement backed by a local JSON file. */
+function fileKv(): KvStore {
+  const load = (): Record<string, string> => {
+    try {
+      if (!existsSync(resolve(FILE_KV_FILE))) return {};
+      return JSON.parse(readFileSync(resolve(FILE_KV_FILE), 'utf8')) as Record<string, string>;
+    } catch {
+      return {};
+    }
+  };
+  const save = (data: Record<string, string>): void => {
+    mkdirSync(dirname(resolve(FILE_KV_FILE)), { recursive: true });
+    writeFileSync(resolve(FILE_KV_FILE), JSON.stringify(data), 'utf8');
+  };
+  return {
+    async get(key: string, type?: 'json' | 'text') {
+      const value = load()[key];
+      if (value === undefined) return null;
+      if (type === 'json') {
+        try {
+          return JSON.parse(value);
+        } catch {
+          return value;
+        }
+      }
+      return value;
+    },
+    async put(key: string, value: string) {
+      const data = load();
+      data[key] = value;
+      save(data);
+    },
+    async delete(key: string) {
+      const data = load();
+      delete data[key];
+      save(data);
+    },
+  };
 }
 
 const COLS: CollectionName[] = [
