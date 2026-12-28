@@ -91,6 +91,10 @@ export default defineConfig({
   integrations: [
     sitemap({
       serialize(item) {
+        // Skip admin paths (dashboard, login) from the sitemap
+        if (item.loc && item.loc.startsWith('https://tricktheology.com/admin/')) {
+          return null;
+        }
         return {
           ...item,
           images: item.page && item.page?.image ? [item.page.image] : undefined,
