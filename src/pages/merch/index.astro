@@ -3,7 +3,7 @@ import Layout from '~/components/base/Layout.astro';
 import MerchCard from '~/components/cards/MerchCard.astro';
 import { mergedCollection, kvsFromAstro } from '~/lib/cms';
 
-const kvs = kvsFromAstro(Astro);
+const kvs = kvsForgo();
 const merch = await mergedCollection('merch', kvs);
 ---
 

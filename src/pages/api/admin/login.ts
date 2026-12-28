@@ -7,7 +7,7 @@ import { kvsFromAstro, type KvStore } from '~/lib/cms';
  * Rate-limited (5 attempts / 15 min) via KV when available.
  */
 export const POST: APIRoute = async (context) => {
-  const kvs = kvsFromAstro(context);
+  const kvs = kvsFromAstro();
   const lock = await getLock(kvs);
   if (lock.until > Date.now()) {
     return new Response(

@@ -6,7 +6,7 @@ import { kvsFromAstro, writeOverlayEntry, type CmsOverlayEntry, type KvStore } f
  * New comments land with status "pending" and are moderated from the
  * dashboard Inbox.
  */
-export const POST: APIRoute = async ({ request, context }) => {
+export const POST: APIRoute = async ({ request }) => {
   let body: { postId?: string; user?: string; text?: string };
   try {
     body = await request.json();
@@ -35,7 +35,7 @@ export const POST: APIRoute = async ({ request, context }) => {
 
   let kvs: KvStore | undefined;
   try {
-    kvs = kvsFromAstro(context);
+    kvs = kvsFromAstro();
   } catch {
     kvs = undefined;
   }

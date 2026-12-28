@@ -3,7 +3,7 @@ import Layout from '~/components/base/Layout.astro';
 import BookCard from '~/components/cards/BookCard.astro';
 import { mergedCollection, kvsFromAstro } from '~/lib/cms';
 
-const kvs = kvsFromAstro(Astro);
+const kvs = kvsFromAstro();
 const books = await mergedCollection('books', kvs);
 ---
 

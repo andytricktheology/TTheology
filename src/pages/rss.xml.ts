@@ -2,8 +2,8 @@ import type { APIRoute } from 'astro';
 import { mergedCollection, kvsFromAstro } from '~/lib/cms';
 
 /** RSS: blog entries + podcast episodes. */
-export const GET: APIRoute = async (context) => {
-  const kvs = kvsFromAstro(context);
+export const GET: APIRoute = async () => {
+  const kvs = kvsFromAstro();
   const [posts, podcasts] = await Promise.all([
     mergedCollection('posts', kvs),
     mergedCollection('podcasts', kvs),

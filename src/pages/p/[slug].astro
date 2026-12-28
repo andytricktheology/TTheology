@@ -2,7 +2,7 @@
 import Layout from '~/components/base/Layout.astro';
 import { mergedCollection, kvsFromAstro } from '~/lib/cms';
 
-const kvs = kvsFromAstro(Astro);
+const kvs = kvsFromAstro();
 const [posts, podcasts, books, merch] = await Promise.all([
   mergedCollection('posts', kvs),
   mergedCollection('podcasts', kvs),

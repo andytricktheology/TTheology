@@ -15,7 +15,7 @@ if (!session) {
 }
 
 // --- initial CMS data (overlay-merged), embedded for the client app -------
-const kvs = kvsFromAstro(Astro);
+const kvs = kvsFromAstro();
 const data = await readAll(kvs);
 
 const initial = JSON.parse(JSON.stringify(data)) as unknown as {

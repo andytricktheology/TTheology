@@ -27,17 +27,19 @@ export type KvStore = {
   }): Promise<{ keys: { name: string }[]; listComplete: boolean; cursor?: string }>;
 };
 
-/** Read the KV binding out of an Astro request context (public pages + API routes). */
-export function kvsFromAstro(
-  context: unknown
-): KvStore | undefined {
-  const ctx = context as { locals?: { runtime?: { env?: Record<string, unknown> } }; cfContext?: { env?: Record<string, unknown> } } | undefined;
-  const bound = (ctx?.locals?.runtime?.env?.CMS_KV ?? ctx?.cfContext?.env?.CMS_KV ?? undefined) as KvStore | undefined;
+/** Cloudflare Workers bindings — read directly, no context plumbing to get wrong. */
+import { env } from 'cloudflare:workers';
+
+/** Read the KV binding from Cloudflare Workers env. No context argument to get wrong. */
+export function kvsFromAstro(): KvStore | undefined {
+  const bound = (env as unknown as { CMS_KV?: KvStore })?.CMS_KV;
   if (bound) return bound;
   // Local dev fallback: `astro dev` runs with no KV bindings, so fall back to a JSON
   // file on disk instead of the dashboard's file-export (download) mode.
-  if (!import.meta.env.DEV) return undefined;
-  return fileKv();
+  if (import.meta.env.DEV) {
+    return fileKv();
+  }
+  return undefined;
 }
 
 const FILE_KV_FILE = '.data/cms-kv.json';

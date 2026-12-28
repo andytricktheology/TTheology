@@ -7,8 +7,8 @@ import type { KvStore } from '~/lib/cms';
  * The dashboard hydrates from this and every public page renders through
  * the same merged data in KV mode.
  */
-export const GET: APIRoute = async (context) => {
-  const kvs = kvsFromAstro(context);
+export const GET: APIRoute = async () => {
+  const kvs = kvsFromAstro();
   const data = await readAll(kvs);
   return new Response(JSON.stringify(data), {
     status: 200,

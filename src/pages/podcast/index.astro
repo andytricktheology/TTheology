@@ -3,7 +3,7 @@ import Layout from '~/components/base/Layout.astro';
 import PodcastCard from '~/components/cards/PodcastCard.astro';
 import { mergedCollection, kvsFromAstro } from '~/lib/cms';
 
-const kvs = kvsFromAstro(Astro);
+const kvs = kvsFromAstro();
 const podcasts = await mergedCollection('podcasts', kvs);
 const featured = podcasts[0];
 ---

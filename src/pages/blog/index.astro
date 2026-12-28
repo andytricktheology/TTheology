@@ -3,7 +3,7 @@ import Layout from '~/components/base/Layout.astro';
 import PostCard from '~/components/cards/PostCard.astro';
 import { mergedCollection, kvsFromAstro } from '~/lib/cms';
 
-const kvs = kvsFromAstro(Astro);
+const kvs = kvsFromAstro();
 const posts = await mergedCollection('posts', kvs);
 const categories = [...new Set(posts.map((p) => p.category as string))];
 const cat = Astro.url.searchParams.get('cat');

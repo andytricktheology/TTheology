@@ -20,8 +20,8 @@ async function requireAuth(request: Request): Promise<boolean> {
 
 const VALID: CollectionName[] = ['posts', 'podcasts', 'books', 'merch', 'contact', 'comments', 'pages'];
 
-function kvs(ctx?: Context): KvStore | undefined {
-  return kvsFromAstro(ctx);
+function kvs(): KvStore | undefined {
+  return kvsFromAstro();
 }
 
 function json(res: unknown, status = 200): Response {
@@ -42,10 +42,10 @@ function parseParts(params: Record<string, string | undefined>): [CollectionName
 }
 
 /** GET /api/cms/:collection[/:id] — list a post type, or one record. */
-export const GET: APIRoute = async ({ params, context }) => {
+export const GET: APIRoute = async ({ params }) => {
   const [col, id] = parseParts(params);
   if (!col || !VALID.includes(col)) return json({ error: 'Unknown collection' }, 404);
-  const records = await mergedCollection(col, kvs(context));
+  const records = await mergedCollection(col, kvs());
   if (id) {
     const rec = records.find((r) => r.id === id);
     return rec ? json(rec) : json({ error: 'Not found' }, 404);
@@ -60,13 +60,13 @@ interface WriteBody {
 }
 
 /** POST /api/cms/:collection — create. POST /api/cms/:collection/_reset — clear overlay. */
-export const POST: APIRoute = async ({ params, request, context }) => {
+export const POST: APIRoute = async ({ params, request }) => {
   const [col, action] = parseParts(params);
   if (!col || !VALID.includes(col)) return json({ error: 'Unknown collection' }, 404);
 
   if (!(await requireAuth(request))) return json({ error: 'Unauthorized' }, 401);
 
-  const store = kvs(context);
+  const store = kvs();
   if (!store) {
     return json(
       {
@@ -104,13 +104,13 @@ export const POST: APIRoute = async ({ params, request, context }) => {
 };
 
 /** PUT /api/cms/:collection/:id — update. */
-export const PUT: APIRoute = async ({ params, request, context }) => {
+export const PUT: APIRoute = async ({ params, request }) => {
   const [col, id] = parseParts(params);
   if (!col || !VALID.includes(col) || !id) return json({ error: 'Invalid collection or id' }, 404);
 
   if (!(await requireAuth(request))) return json({ error: 'Unauthorized' }, 401);
 
-  const store = kvs(context);
+  const store = kvs();
   if (!store) return json({ ok: false, mode: 'static', error: 'Export Mode: live writes unavailable.' }, 503);
 
   let body: WriteBody;
@@ -132,13 +132,13 @@ export const PUT: APIRoute = async ({ params, request, context }) => {
 };
 
 /** DELETE /api/cms/:collection/:id — remove (source files stay untouched; overlay delete). */
-export const DELETE: APIRoute = async ({ params, request, context }) => {
+export const DELETE: APIRoute = async ({ params, request }) => {
   const [col, id] = parseParts(params);
   if (!col || !VALID.includes(col) || !id) return json({ error: 'Invalid collection or id' }, 404);
 
   if (!(await requireAuth(request))) return json({ error: 'Unauthorized' }, 401);
 
-  const store = kvs(context);
+  const store = kvs();
   if (!store) return json({ ok: false, mode: 'static', error: 'Export Mode: live writes unavailable.' }, 503);
 
   const entry: CmsOverlayEntry = {

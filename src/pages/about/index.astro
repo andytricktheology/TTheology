@@ -2,7 +2,7 @@
 import Layout from '~/components/base/Layout.astro';
 import { mergedCollection, kvsFromAstro } from '~/lib/cms';
 
-const kvs = kvsFromAstro(Astro);
+const kvs = kvsFromAstro();
 const pages = await mergedCollection('pages', kvs);
 const about = pages.find((p) => p.slug === 'about') ?? pages[0];
 ---

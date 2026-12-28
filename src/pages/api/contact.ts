@@ -6,7 +6,7 @@ import { kvsFromAstro, writeOverlayEntry, type CmsOverlayEntry, type KvStore } f
  * Persists to KV when available (appears in the dashboard Inbox);
  * otherwise the client is told to keep it locally (Export Mode).
  */
-export const POST: APIRoute = async ({ request, context }) => {
+export const POST: APIRoute = async ({ request }) => {
   let body: { name?: string; email?: string; subject?: string; message?: string };
   try {
     body = await request.json();
@@ -37,7 +37,7 @@ export const POST: APIRoute = async ({ request, context }) => {
 
   let kvs: KvStore | undefined;
   try {
-    kvs = kvsFromAstro(context);
+    kvs = kvsFromAstro();
   } catch {
     kvs = undefined;
   }
