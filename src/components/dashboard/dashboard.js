@@ -568,7 +568,7 @@ function openModal({ title, fields, record, onSave, submitLabel = 'Save' }) {
       else data[f.key] = el.value;
     }
     const content = fields.some((f) => f.type === 'md') ? body.querySelector('[name="content"]').value : undefined;
-    if (!onSave(data, content)) closeModal();
+    onSave(data, content);
   });
 }
 
@@ -606,6 +606,7 @@ function openCreate(col) {
       const payload = buildPayload(col, rec);
       return apiWrite('POST', `/api/cms/${col}`, payload, (res) => {
         if (res.ok) {
+          closeModal();
           state[def.storage].unshift(rec);
           toast('success', `${def.noun} created`, `“${rec.title}” is now live on the network.`);
           updateBadges();
@@ -637,6 +638,7 @@ function openEdit(col, id) {
       const payload = buildPayload(col, rec2, rec.id);
       return apiWrite('PUT', `/api/cms/${col}/${encodeURIComponent(rec.id)}`, payload, (res) => {
         if (res.ok) {
+          closeModal();
           Object.assign(rec, rec2);
           toast('success', `${def.noun} updated`, `“${rec2.title ?? rec2.slug}” re-synced to the node.`);
           renderCollection(col);
