@@ -946,12 +946,12 @@ function renderSettings() {
         h('div', { class: 'dash-user', style: 'width:fit-content;margin-bottom:.9rem' }, [
           h('div', { class: 'dash-avatar' }, [(payloadEl.dataset.email ?? 'TT').slice(0, 2).toUpperCase()]),
           h('div', { style: 'line-height:1.3' }, [
-            h('div', { style: 'font-size:.82rem;font-weight:700' }, [payloadEl.dataset.email ?? 'admin@gmail.com']),
+            h('div', { style: 'font-size:.82rem;font-weight:700' }, [payloadEl.dataset.email ?? 'operator']),
             h('div', { style: 'font-size:.64rem;color:var(--text-low)' }, ['Veilcipher operator']),
           ]),
         ]),
         h('p', { style: 'color:var(--text-low);font-size:.82rem;margin:0' }, [
-          'Credentials come from ADMIN_EMAIL / ADMIN_PASSWORD env vars (defaults: admin@gmail.com / veilcipher). Session cookie expires in 7 days.',
+          'Credentials come from your Cloudflare dashboard env vars (ADMIN_EMAIL / ADMIN_PASSWORD) - no defaults exist. Session cookie expires in 7 days.',
         ]),
       ]),
       h('div', { class: 'dash-panel glass' }, [
