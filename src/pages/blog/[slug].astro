@@ -110,6 +110,14 @@ const date = new Date(post.date as string).toLocaleDateString('en-US', {
   .post-content code { background: var(--surface-strong); padding: .15em .45em; border-radius: 6px; font-size: .88em; }
   .post-content hr { border: none; height: 1px; background: var(--border-strong); margin: 2em 0; }
   .post-content strong { color: var(--text-hi); }
+  .post-content img {
+    max-width: 100%;
+    height: auto;
+    display: block;
+    margin: 1.2em auto;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+  }
 </style>
 
 <script>

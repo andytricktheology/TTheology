@@ -504,6 +504,36 @@ const MD_SIZES = [
   { label: 'A+', title: 'Extra large text (1.7em)', css: '1.7em' },
 ];
 
+/** Read an image file, downscale it to at most 1600px (JPEG unless PNG,
+ * so transparent PNGs stay PNG) and return a data URL small enough to live
+ * inside a KV record. */
+async function shrinkImage(file) {
+  const toDataUrl = (blob) =>
+    new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = () => res(fr.result);
+      fr.onerror = () => rej(fr.error);
+      fr.readAsDataURL(blob);
+    });
+  const dataUrl = await toDataUrl(file);
+  const img = await new Promise((res, rej) => {
+    const i = new Image();
+    i.onload = () => res(i);
+    i.onerror = () => rej(new Error('unusable image'));
+    i.src = dataUrl;
+  });
+  if (dataUrl.length < 300_000) return dataUrl; // already small enough
+  const MAX = 1600;
+  const scale = Math.min(1, MAX / Math.max(img.width, img.height));
+  const w = Math.max(1, Math.round(img.width * scale));
+  const hgt = Math.max(1, Math.round(img.height * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = hgt;
+  canvas.getContext('2d').drawImage(img, 0, 0, w, hgt);
+  return canvas.toDataURL(file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.85);
+}
+
 /** Toolbar above a markdown <textarea>: wraps the selection with markdown
  * or safe inline-HTML snippets (color, size, underline, strike, ...). The
  * snippets are exactly what the CMS sanitizer lets through, so rich text
@@ -539,6 +569,64 @@ function buildMdToolbar(ta) {
 
   const toolbar = h('div', { class: 'md-toolbar', role: 'toolbar', 'aria-label': 'Rich text tools' });
 
+  /* Insert picture: paste a URL, or choose local files that are resized and
+     embedded as data URLs so the post is self-contained. */
+  const imgUrlInput = h('input', { type: 'text', class: 'tb-imgurl', placeholder: 'https://… or /media/…' });
+  const doInsertUrl = () => {
+    const url = imgUrlInput.value.trim();
+    if (!url) return;
+    insertBlock(`<img src="${url}" alt="">\n`);
+    imgUrlInput.value = '';
+    imgPanel.style.display = 'none';
+  };
+  imgUrlInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      doInsertUrl();
+    }
+  });
+  const insertUrlBtn = h('button', { type: 'button', class: 'tb-btn', title: 'Insert image from URL', onclick: doInsertUrl }, ['Insert']);
+
+  const fileInput = h('input', { type: 'file', accept: 'image/*', multiple: '', style: 'display:none' });
+  fileInput.addEventListener('change', async () => {
+    const files = Array.from(fileInput.files ?? []);
+    fileInput.value = '';
+    if (!files.length) return;
+    const tags = [];
+    for (const f of files) {
+      try {
+        const src = await shrinkImage(f);
+        const alt = f.name.replace(/\.[a-z0-9]+$/i, '').replace(/[_-]/g, ' ') || 'figure';
+        tags.push(`<img src="${src}" alt="${alt}">`);
+      } catch {
+        toast('error', 'Image', `Could not read ${f.name}.`);
+      }
+    }
+    if (tags.length) insertBlock(tags.join('\n') + '\n');
+    imgPanel.style.display = 'none';
+  });
+  const fileBtn = h('button', {
+    type: 'button',
+    class: 'tb-btn',
+    title: 'Choose picture files — resized and embedded directly into the post',
+    onclick: () => fileInput.click(),
+  }, ['Files…']);
+
+  const imgPanel = h('div', { class: 'tb-imgpanel' }, [
+    h('div', { class: 'tb-group' }, [
+      h('span', { class: 'tb-label' }, ['URL']),
+      imgUrlInput,
+      insertUrlBtn,
+    ]),
+    h('div', { class: 'tb-group' }, [
+      h('span', { class: 'tb-label' }, ['Files']),
+      fileBtn,
+      fileInput,
+      h('span', { class: 'tb-hint' }, ['resized & embedded']),
+    ]),
+  ]);
+  imgPanel.style.display = 'none';
+
   const styles = h('div', { class: 'tb-group' }, [
     btn('B', 'Bold (Ctrl+B)', () => wrap('**', '**'), 'tb-b'),
     btn('I', 'Italic (Ctrl+I)', () => wrap('*', '*'), 'tb-i'),
@@ -550,6 +638,10 @@ function buildMdToolbar(ta) {
     btn('•', 'Bulleted list', () => prefixLines('- ')),
     btn('Link', 'Insert link', () => wrap('[', '](https://)')),
     btn('―', 'Divider line', () => insertBlock('\n\n---\n\n')),
+    btn('Image', 'Insert picture — URL or file', () => {
+      imgPanel.style.display = imgPanel.style.display === 'none' ? '' : 'none';
+      if (imgPanel.style.display !== 'none') imgUrlInput.focus();
+    }),
   ]);
 
   const color = h('div', { class: 'tb-group tb-colors' }, [
@@ -583,7 +675,7 @@ function buildMdToolbar(ta) {
     ),
   ]);
 
-  toolbar.append(styles, color, sizes);
+  toolbar.append(styles, color, sizes, imgPanel);
 
   ta.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {

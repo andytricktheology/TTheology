@@ -552,7 +552,14 @@ function sanitizeAttrs(tag: string, raw: string): string {
       if (s) attrs += ` style="${s}"`;
     } else if (name === 'href' && tag === 'a' && safeUrl(val)) {
       attrs += ` href="${escAttr(val)}"`;
-    } else if (tag === 'img' && name === 'src' && safeUrl(val)) {
+    } else if (
+      tag === 'img' &&
+      name === 'src' &&
+      (safeUrl(val) || /^data:image\/(png|jpe?g|gif|webp);base64,/i.test(val))
+    ) {
+      // data:image/* lets dashboard-embedded pictures (resized, base64) stay
+      // self-contained inside KV records. SVG data URLs are deliberately
+      // excluded — they can carry executable script.
       attrs += ` src="${escAttr(val)}"`;
     } else if (tag === 'img' && name === 'alt') {
       attrs += ` alt="${escAttr(val)}"`;

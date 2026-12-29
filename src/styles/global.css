@@ -475,6 +475,36 @@ button {
 }
 .tb-colorpick::-webkit-color-swatch-wrapper { padding: 2px; }
 .tb-colorpick::-webkit-color-swatch { border: none; border-radius: 4px; }
+/* Image insert panel (URL / local files) */
+.tb-imgpanel {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1rem;
+  padding-top: .45rem;
+  border-top: 1px dashed var(--border);
+}
+.tb-imgurl {
+  width: 12rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: .28rem .55rem;
+  color: var(--text-hi);
+  font-family: var(--font-body);
+  font-size: .78rem;
+  outline: none;
+}
+.tb-imgurl:focus {
+  border-color: var(--brand-start);
+  box-shadow: 0 0 0 3px var(--glow-soft);
+}
+.tb-hint {
+  font-size: .58rem;
+  letter-spacing: .04em;
+  color: var(--text-low);
+}
 
 /* ==========================================================================
    DASHBOARD — .dash scope
