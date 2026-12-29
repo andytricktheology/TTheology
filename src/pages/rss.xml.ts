@@ -1,12 +1,12 @@
 import type { APIRoute } from 'astro';
-import { mergedCollection, kvsFromAstro } from '~/lib/cms';
+import { safeMergedCollection, kvsFromAstro } from '~/lib/cms';
 
 /** RSS: blog entries + podcast episodes. */
 export const GET: APIRoute = async () => {
   const kvs = kvsFromAstro();
   const [posts, podcasts] = await Promise.all([
-    mergedCollection('posts', kvs),
-    mergedCollection('podcasts', kvs),
+    safeMergedCollection('posts', kvs),
+    safeMergedCollection('podcasts', kvs),
   ]);
 
   const site = 'https://tricktheology.com';

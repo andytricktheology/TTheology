@@ -1,19 +1,38 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { getCollection, render } from 'astro:content';
-import type { CmsOverlayEntry, CmsRecord, CollectionName } from './types';
-
 /**
- * CMS core: content collections are the source of truth for the public site.
- * Dashboard edits land in a Cloudflare KV namespace (`CMS_KV`) as an overlay
- * of {id, op, data?, content?} entries; reads merge overlay over base.
+ * CMS data layer — single-key collections (v2).
  *
- * Without a KV binding (local dev / static export) the API degrades to
- * read-only "static" mode and the dashboard offers file export instead.
+ * Design notes
+ * ------------
+ * Free-plan Workers KV allows 1,000 writes/day, 1,000 list requests/day and
+ * 100,000 reads/day. The previous implementation stored one key per entry
+ * (`cms:<col>:<id>`) and discovered them with `kv.list({ prefix })` on every
+ * render. That burned the 1,000/day list budget in a few dozen page views,
+ * and `readOverlay()` swallowed the resulting error, so the overlay silently
+ * vanished and CMS content disappeared from the site and the dashboard.
+ *
+ * This version stores each collection as a single JSON array under `cms:<col>`:
+ *   read  = 1 get
+ *   write = 1 get + 1 put
+ * No `list()` calls anywhere.
+ *
+ * Trade-off: writes are read-modify-write on one key (KV serializes ~1
+ * write/sec per key). `writeOverlayEntry()` retries with backoff. Fine for a
+ * single-author blog; if concurrent editors are ever needed, move to D1 or
+ * Durable Objects.
+ *
+ * `normalizeData()` is applied on write AND read, so records the dashboard
+ * stored with comma-separated string `tags` are healed without a migration,
+ * and templates can keep calling `asArray(...).map(...)` safely.
  */
 
-export const KV_KEY = (col: CollectionName) => `cms:${col}`;
-export const KV_ENTRY_KEY = (col: CollectionName, id: string) => `cms:${col}:${id}`;
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { getCollection } from 'astro:content';
+import { env } from 'cloudflare:workers';
+import type { CmsOverlayEntry, CmsRecord, CollectionName } from './types';
+
+// Re-export so API routes can pull the shared types from '~/lib/cms'.
+export type { CmsOverlayEntry, CmsRecord, CollectionName } from './types';
 
 /** Minimal KV surface used by the CMS layer (matches @cloudflare/workers-types KVNamespace). */
 export type KvStore = {
@@ -27,15 +46,33 @@ export type KvStore = {
   }): Promise<{ keys: { name: string }[]; listComplete: boolean; cursor?: string }>;
 };
 
-/** Cloudflare Workers bindings — read directly, no context plumbing to get wrong. */
-import { env } from 'cloudflare:workers';
+export const COLS: CollectionName[] = [
+  'posts',
+  'podcasts',
+  'books',
+  'merch',
+  'contact',
+  'comments',
+  'pages',
+];
 
-/** Read the KV binding from Cloudflare Workers env. No context argument to get wrong. */
+/** One key per collection — a JSON array of overlay entries. */
+export const KV_KEY = (col: CollectionName) => `cms:${col}`;
+
+/** KV read failures throw — a silent empty array is what made content vanish. */
+export class CmsError extends Error {
+  constructor(message: string, readonly cause?: unknown) {
+    super(message);
+    this.name = 'CmsError';
+  }
+}
+
+/** Resolve the CMS namespace from Workers env. No context plumbing — impossible to get wrong. */
 export function kvsFromAstro(): KvStore | undefined {
-  const bound = (env as unknown as { CMS_KV?: KvStore })?.CMS_KV;
+  const bound = (env as unknown as { CMS_KV?: KvStore } | undefined)?.CMS_KV;
   if (bound) return bound;
-  // Local dev fallback: `astro dev` runs with no KV bindings, so fall back to a JSON
-  // file on disk instead of the dashboard's file-export (download) mode.
+  // Local dev fallback: `astro dev` runs with no KV bindings, so fall back to a
+  // JSON file on disk instead of the dashboard's file-export (download) mode.
   if (import.meta.env.DEV) {
     return fileKv();
   }
@@ -104,15 +141,87 @@ function fileKv(): KvStore {
   };
 }
 
-const COLS: CollectionName[] = [
-  'posts',
-  'podcasts',
-  'books',
-  'merch',
-  'contact',
-  'comments',
-  'pages',
-];
+/* ------------------------------------------------------------------ *
+ * Field normalization
+ * ------------------------------------------------------------------ */
+
+/** Fields the templates treat as arrays. The dashboard sends these as
+ * comma-separated strings, which produced
+ * `(post.tags ?? []).slice(...).map is not a function` — `??` does not fire
+ * on a non-empty string, so `.slice()` returned a string and `.map` blew up. */
+const ARRAY_FIELDS = new Set([
+  'tags',
+  'tag',
+  'categories',
+  'category',
+  'keywords',
+  'authors',
+  'author',
+  'related',
+  'topics',
+  'series',
+]);
+
+const BOOL_FIELDS = new Set(['draft', 'featured', 'published', 'pinned', 'hidden']);
+
+/** Coerce anything into an array. Safe to call from templates. */
+export function asArray<T = unknown>(v: unknown): T[] {
+  if (Array.isArray(v)) return v as T[];
+  if (v === null || v === undefined || v === '') return [];
+  if (typeof v === 'string') {
+    return v.split(',').map((s) => s.trim()).filter(Boolean) as unknown as T[];
+  }
+  return [v as T];
+}
+
+/**
+ * Normalise a record's fields so CMS-written data matches the shape the
+ * markdown files produce. Applied on write AND on read, so records already
+ * stored with a string `tags` are healed without a migration.
+ */
+export function normalizeData(data: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...data };
+  for (const [key, value] of Object.entries(out)) {
+    const lower = key.toLowerCase();
+    if (ARRAY_FIELDS.has(lower)) {
+      out[key] = asArray(value);
+    } else if (BOOL_FIELDS.has(lower) && typeof value === 'string') {
+      out[key] = /^(true|1|on|yes)$/i.test(value.trim());
+    }
+  }
+  return out;
+}
+
+export function sanitizeId(id: string): string {
+  return String(id)
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/* Astro rest params: params.collection === "posts" or "posts/<id>" or "posts/_reset" */
+export function parseParts(params: Record<string, string | undefined>): [CollectionName | undefined, string | undefined] {
+  const parts = (params.collection ?? '').split('/').filter(Boolean);
+  return [parts[0] as CollectionName | undefined, parts[1]];
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function dateKey(v: unknown): string {
+  if (v instanceof Date) return v.toISOString();
+  if (typeof v === 'string') return v;
+  return '';
+}
+
+function byDateDesc(a: CmsRecord, b: CmsRecord): number {
+  const x = dateKey(a.date) || dateKey(a.updatedAt);
+  const y = dateKey(b.date) || dateKey(b.updatedAt);
+  return x < y ? 1 : -1;
+}
+
+/* ------------------------------------------------------------------ *
+ * Base content (markdown/json files in the repo)
+ * ------------------------------------------------------------------ */
 
 /** Serialize one collection into plain records. */
 export async function baseCollection(col: CollectionName): Promise<CmsRecord[]> {
@@ -123,163 +232,311 @@ export async function baseCollection(col: CollectionName): Promise<CmsRecord[]> 
     // normalize so URLs, KV keys and export filenames stay clean.
     const cleanId = e.id.replace(/\.[^.]+$/, '');
     if (col === 'contact' || col === 'comments') {
-      // data collections: body is the record object (body may carry its own `id`)
-      out.push({ id: cleanId, ...(e.body as unknown as Record<string, unknown>) } as CmsRecord);
+      // data collections: the record fields live in `e.data` (schema-validated
+      // JSON), not `e.body` — that is why these used to come back as bare {id}.
+      out.push({
+        id: cleanId,
+        ...normalizeData((e.data ?? {}) as Record<string, unknown>),
+      } as CmsRecord);
       continue;
     }
-    // markdown collections — pre-render to html for page/API consumption
-    const rendered = await render(e);
+    // markdown collections — convert the raw markdown body to html.
+    // (The runtime's `astro/server` render module is not importable from app
+    // code in this Astro version, so content collections use the built-in
+    // renderer; `entry.body` is the raw markdown string.)
+    const raw = typeof e.body === 'string' ? e.body : '';
     out.push({
       id: cleanId,
       slug: cleanId,
-      ...e.data,
-      content: rendered.html,
+      ...normalizeData(e.data as Record<string, unknown>),
+      content: raw.trim() ? mdToHtml(raw) : '',
     } as CmsRecord);
   }
-  return out.sort((a, b) => {
-      const da = (a.date as string | undefined) ?? (a.updatedAt as string | undefined) ?? '';
-      const db = (b.date as string | undefined) ?? (b.updatedAt as string | undefined) ?? '';
-      return da < db ? 1 : -1;
-    });
+  return out.sort(byDateDesc);
 }
 
-/** Read the raw overlay from KV, tolerant of absence.
- *
- * Overlay entries are stored one-per-key (`cms:<col>:<id>`) so concurrent
- * saves to different records never clobber each other (KV serializes per-key
- * writes and is ~1 write/sec per key).
+/* ------------------------------------------------------------------ *
+ * Overlay (KV)
+ * ------------------------------------------------------------------ */
+
+/**
+ * Read the overlay for one collection: exactly one KV read, no listing.
+ * Throws on failure — a silent empty array is what made content vanish.
  */
 export async function readOverlay(kvs: KvStore | undefined, col: CollectionName): Promise<CmsOverlayEntry[]> {
   if (!kvs) return [];
-  const entries: CmsOverlayEntry[] = [];
-  const prefix = KV_ENTRY_KEY(col, ''); // 'cms:<col>:'
   try {
-    let listed = await kvs.list({ prefix });
-    for (const key of listed.keys) {
-      const val = await kvs.get(key.name, 'json');
-      if (val) entries.push(val as CmsOverlayEntry);
-    }
-    while (!listed.listComplete) {
-      listed = await kvs.list({ prefix, cursor: listed.cursor });
-      for (const key of listed.keys) {
-        const val = await kvs.get(key.name, 'json');
-        if (val) entries.push(val as CmsOverlayEntry);
-      }
-    }
-    return entries;
-  } catch {
-    return entries;
+    const raw = await kvs.get(KV_KEY(col), 'json');
+    return Array.isArray(raw) ? (raw as CmsOverlayEntry[]) : [];
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`[cms] readOverlay failed col=${col}: ${message}`);
+    throw new CmsError(`KV read failed for "${col}": ${message}`, err);
   }
 }
 
-/** Merge base collection + KV overlay. */
-export async function mergedCollection(
-  col: CollectionName,
-  kvs: KvStore | undefined
-): Promise<CmsRecord[]> {
-  const base = await baseCollection(col);
-  const overlay = await readOverlay(kvs, col);
-  if (overlay.length === 0) return base;
-
-  const map = new Map<string, CmsRecord>();
-  for (const rec of base) map.set(rec.id, rec);
-
-  for (const entry of overlay) {
-    if (entry.op === 'deleted') {
-      map.delete(entry.id);
-      continue;
-    }
-    const data = entry.data ?? {};
-    const existing = map.get(entry.id);
-    const next: CmsRecord = {
-      id: entry.id,
-      ...data,
-      updatedAt: entry.updatedAt ?? new Date().toISOString(),
-    };
-    if (col !== 'contact' && col !== 'comments') {
-      // overlay entries carry raw markdown; render it so consumers see html
-      if (entry.content !== undefined) next.content = mdToHtml(entry.content);
-      else if (existing?.content) next.content = existing.content;
-      next.slug = entry.id;
-    }
-    map.set(entry.id, next);
-  }
-
-  const out2 = [...map.values()];
-  return out2.sort((a, b) => {
-    const x = (a.date as string) || (a.updatedAt as string) || '';
-    const y = (b.date as string) || (b.updatedAt as string) || '';
-    return x < y ? 1 : -1;
-  });
-}
-
-/** Read every collection for the dashboard/API. */
-export async function readAll(kvs: KvStore | undefined): Promise<{
-  storage: 'kv' | 'static';
-  [key: string]: CmsRecord[] | 'kv' | 'static';
-}> {
-  const out = {} as { storage: 'kv' | 'static'; [key: string]: CmsRecord[] | 'kv' | 'static' };
-  out.storage = kvs ? 'kv' : 'static';
-  for (const col of COLS) {
-    out[col] = await mergedCollection(col, kvs);
-  }
-  return out;
-}
-
-/**
- * Write one overlay entry to its own KV key (`cms:<col>:<id>`).
- *
- * One key per entry means concurrent saves to different records never
- * read-modify-write the same key, so they cannot silently clobber each other.
- * KV serializes writes to the same key (~1 write/sec per key), so rapid
- * edits to the same record last-write-wins — acceptable for a CMS.
- * Base records are never mutated — only the overlay is touched.
- */
+/** Upsert one entry in the single collection key. Retries rate-limit failures. */
 export async function writeOverlayEntry(
   kvs: KvStore | undefined,
   col: CollectionName,
   entry: CmsOverlayEntry
 ): Promise<boolean> {
   if (!kvs) return false;
-  await kvs.put(KV_ENTRY_KEY(col, entry.id), JSON.stringify(entry));
-  return true;
+
+  const key = KV_KEY(col);
+
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const current = await kvs.get(key, 'json');
+      const list: CmsOverlayEntry[] = Array.isArray(current) ? (current as CmsOverlayEntry[]) : [];
+      const at = list.findIndex((e) => e.id === entry.id);
+      if (at === -1) list.push(entry);
+      else list[at] = entry;
+
+      await kvs.put(key, JSON.stringify(list));
+      return true;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.error(`[cms] writeOverlayEntry failed col=${col} id=${entry.id} attempt=${attempt + 1}: ${message}`);
+
+      const retryable = /429|rate.?limit|too many|try again/i.test(message);
+      if (!retryable || attempt === 3) return false;
+
+      await sleep(1000 * 2 ** attempt);
+    }
+  }
+
+  return false;
 }
 
 /** Drop the entire overlay for a collection (restore pure source-of-truth). */
-export async function clearOverlay(kvs: KvStore | undefined, col: CollectionName): Promise<void> {
-  if (!kvs) return;
-  const prefix = KV_ENTRY_KEY(col, ''); // 'cms:<col>:'
-  const names: string[] = [];
+export async function clearOverlay(kvs: KvStore | undefined, col: CollectionName): Promise<boolean> {
+  if (!kvs) return false;
   try {
-    let listed = await kvs.list({ prefix });
-    names.push(...listed.keys.map((k) => k.name));
-    while (!listed.listComplete) {
-      listed = await kvs.list({ prefix, cursor: listed.cursor });
-      names.push(...listed.keys.map((k) => k.name));
-    }
-  } catch {
-    // best effort
+    await kvs.delete(KV_KEY(col));
+    return true;
+  } catch (err) {
+    console.error(`[cms] clearOverlay failed col=${col}: ${err instanceof Error ? err.message : err}`);
+    return false;
   }
-  for (const name of names) await kvs.delete(name);
 }
 
-/* ------------------------------------------------------------------ */
-/* Minimal markdown -> html for dashboard-created content.            */
-/* (Base content is rendered by Astro itself; this is a fallback.)    */
-/* ------------------------------------------------------------------ */
+/* ------------------------------------------------------------------ *
+ * One-shot migration: per-entry keys (v1) -> single-key arrays (v2)
+ * ------------------------------------------------------------------ */
 
+const MIGRATED_KEY = 'cms:migrated-v2';
+
+/**
+ * Fold legacy per-entry keys (`cms:<col>:<id>`) into the v2 single-key
+ * arrays, then delete them. Runs exactly once (marker key guards it);
+ * if it fails (e.g. list() quota), the marker is NOT set and it retries
+ * on the next call. Uses exactly one `list()` call — never on the hot
+ * read path.
+ */
+export async function migrateLegacyKeys(
+  kvs: KvStore | undefined
+): Promise<{ migrated: number; entries: number }> {
+  if (!kvs) return { migrated: 0, entries: 0 };
+
+  try {
+    if (await kvs.get(MIGRATED_KEY)) return { migrated: 0, entries: 0 };
+
+    // One listing call (paginated, though there are few keys in practice).
+    const legacyNames: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await kvs.list({ prefix: 'cms:', cursor });
+      for (const k of page.keys) {
+        // Legacy v1 keys are three segments: cms:<col>:<id>
+        if (/^cms:[a-z]+:[^:]+$/.test(k.name)) legacyNames.push(k.name);
+      }
+      cursor = page.listComplete ? undefined : page.cursor;
+    } while (cursor);
+
+    if (legacyNames.length === 0) {
+      await kvs.put(MIGRATED_KEY, new Date().toISOString());
+      return { migrated: 0, entries: 0 };
+    }
+
+    let entries = 0;
+    for (const name of legacyNames) {
+      const val = await kvs.get(name, 'json');
+      const entry = val as CmsOverlayEntry;
+      if (!entry || typeof entry !== 'object' || !entry.id || !entry.op) continue;
+
+      const colMatch = /^cms:([a-z]+):/.exec(name);
+      const col = colMatch?.[1] as CollectionName | undefined;
+      if (!col || !COLS.includes(col)) {
+        await kvs.delete(name); // stray key, drop it
+        continue;
+      }
+
+      // Merge into the v2 array (dedupe by id — existing wins over legacy).
+      const current = await kvs.get(KV_KEY(col), 'json');
+      const list: CmsOverlayEntry[] = Array.isArray(current) ? (current as CmsOverlayEntry[]) : [];
+      if (!list.some((e) => e.id === entry.id)) {
+        list.push(entry);
+        entries++;
+        await kvs.put(KV_KEY(col), JSON.stringify(list));
+      }
+      await kvs.delete(name);
+    }
+
+    await kvs.put(MIGRATED_KEY, new Date().toISOString());
+    console.log(`[cms] legacy migration complete: ${entries} entr${entries === 1 ? 'y' : 'ies'} folded into v2 arrays`);
+    return { migrated: legacyNames.length, entries };
+  } catch (err) {
+    // No marker written — retry on the next call.
+    console.error(`[cms] migrateLegacyKeys failed (will retry): ${err instanceof Error ? err.message : err}`);
+    return { migrated: 0, entries: 0 };
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * Merge
+ * ------------------------------------------------------------------ */
+
+function applyOverlay(
+  col: CollectionName,
+  base: CmsRecord[],
+  overlay: CmsOverlayEntry[]
+): CmsRecord[] {
+  if (overlay.length === 0) return base;
+
+  const map = new Map<string, CmsRecord>(base.map((r) => [r.id, r]));
+
+  for (const entry of overlay) {
+    if (entry.op === 'deleted') {
+      map.delete(entry.id);
+      continue;
+    }
+
+    const existing = map.get(entry.id);
+    const next: CmsRecord = {
+      ...(existing ?? {}),
+      // Normalised on read, so a record stored with a string `tags` cannot
+      // crash the page that renders it.
+      ...normalizeData(entry.data ?? {}),
+      // Set after the spread so a stray `id` in the body cannot win.
+      id: entry.id,
+      updatedAt: entry.updatedAt ?? new Date().toISOString(),
+    };
+
+    if (col !== 'contact' && col !== 'comments') {
+      // overlay entries carry raw markdown; render it so consumers see html
+      if (entry.content !== undefined) next.content = mdToHtml(entry.content);
+      else if (existing?.content) next.content = existing.content;
+      next.slug = entry.id;
+    }
+
+    map.set(entry.id, next);
+  }
+
+  return [...map.values()].sort(byDateDesc);
+}
+
+/** Strict merge — throws if KV is unreadable. Use in the admin/API. */
+export async function mergedCollection(
+  col: CollectionName,
+  kvs: KvStore | undefined
+): Promise<CmsRecord[]> {
+  const [base, overlay] = await Promise.all([baseCollection(col), readOverlay(kvs, col)]);
+  return applyOverlay(col, base, overlay);
+}
+
+/**
+ * Lenient merge — falls back to repo content and logs, so a KV outage
+ * degrades the site instead of taking it down. Use on public pages.
+ */
+export async function safeMergedCollection(
+  col: CollectionName,
+  kvs: KvStore | undefined
+): Promise<CmsRecord[]> {
+  try {
+    return await mergedCollection(col, kvs);
+  } catch (err) {
+    console.error(`[cms] falling back to repo content for "${col}": ${err instanceof Error ? err.message : err}`);
+    return baseCollection(col);
+  }
+}
+
+/** Read every collection (strict — the dashboard should see KV failures, not visitors). */
+export async function readAll(kvs: KvStore | undefined): Promise<{
+  storage: 'kv' | 'static';
+  [key: string]: CmsRecord[] | 'kv' | 'static';
+}> {
+  const out = {} as { storage: 'kv' | 'static'; [key: string]: CmsRecord[] | 'kv' | 'static' };
+  out.storage = kvs ? 'kv' : 'static';
+  // One-shot v1->v2 migration (marker-guarded; one list() call total, ever).
+  await migrateLegacyKeys(kvs);
+  for (const col of COLS) {
+    out[col] = await mergedCollection(col, kvs);
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ *
+ * Response shape
+ * ------------------------------------------------------------------ */
+
+/**
+ * The single canonical record shape for write responses. Every write response
+ * must match what `GET` returns, otherwise the dashboard renders the wrong
+ * thing (raw `{id, op, data}` entries leaked into the UI before).
+ */
+export function toRecord(col: CollectionName, entry: CmsOverlayEntry, base?: CmsRecord): CmsRecord {
+  const record: CmsRecord = {
+    ...normalizeData(entry.data ?? {}),
+    id: entry.id,
+    updatedAt: entry.updatedAt ?? new Date().toISOString(),
+  };
+
+  if (col !== 'contact' && col !== 'comments') {
+    record.slug = entry.id;
+    if (entry.content !== undefined) record.content = mdToHtml(entry.content);
+    else if (base?.content) record.content = base.content;
+  }
+
+  return record;
+}
+
+/* ------------------------------------------------------------------ *
+ * Markdown
+ * ------------------------------------------------------------------ */
 
 function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+/** Minimal markdown -> html for dashboard-created content.
+ * (Base content is rendered by Astro itself; this is a fallback.) */
 export function mdToHtml(md: string): string {
-  const lines = esc(md).split('\n');
+  // Guard: the dashboard pre-fills its markdown editor with the record's
+  // current content, which for repo posts is Astro-rendered HTML. If the
+  // input is already HTML, pass it through instead of escaping it into a
+  // wall of entities on re-save.
+  const t = (md ?? '').trimStart();
+  if (/^<\/?[a-z][^>]*>/.test(t) && !/^#{1,6}\s/m.test(t)) return md ?? '';
+  const lines = esc(md ?? '').split('\n');
   const html: string[] = [];
   let inList = false;
   let inQuote = false;
   let inCode = false;
   let codeBuf: string[] = [];
+
+  const closeList = () => {
+    if (inList) {
+      html.push('</ul>');
+      inList = false;
+    }
+  };
+  const closeQuote = () => {
+    if (inQuote) {
+      html.push('</blockquote>');
+      inQuote = false;
+    }
+  };
 
   for (const line of lines) {
     if (line.trim().startsWith('```')) {
@@ -288,6 +545,8 @@ export function mdToHtml(md: string): string {
         codeBuf = [];
         inCode = false;
       } else {
+        closeList();
+        closeQuote();
         inCode = true;
       }
       continue;
@@ -296,63 +555,54 @@ export function mdToHtml(md: string): string {
       codeBuf.push(line);
       continue;
     }
-    if (/^#{1,4}\s/.test(line)) {
-      if (inList) {
-        html.push('</ul>');
-        inList = false;
-      }
-      if (inQuote) {
-        html.push('</blockquote>');
-        inQuote = false;
-      }
-      const level = line.match(/^#+/)![0].length;
-      const text = line.replace(/^#+\s*/, '');
-      html.push(`<h${level}>${inline(text)}</h${level}>`);
+    if (!line.trim()) {
+      closeList();
+      closeQuote();
       continue;
     }
+
+    const heading = /^(#{1,6})\s+(.*)$/.exec(line);
+    if (heading) {
+      closeList();
+      closeQuote();
+      const level = heading[1].length;
+      html.push(`<h${level}>${inline(heading[2])}</h${level}>`);
+      continue;
+    }
+
     if (/^>\s?/.test(line)) {
-      if (inList) {
-        html.push('</ul>');
-        inList = false;
-      }
+      closeList();
       if (!inQuote) {
         html.push('<blockquote>');
         inQuote = true;
       }
-      html.push(line.replace(/^>\s?/, '') + '<br>');
+      html.push(`<p>${inline(line.replace(/^>\s?/, ''))}</p>`);
       continue;
     }
-    if (/^[-*]\s+/.test(line)) {
+
+    if (/^[-*+]\s+/.test(line)) {
+      closeQuote();
       if (!inList) {
-        if (inQuote) {
-          html.push('</blockquote>');
-          inQuote = false;
-        }
         html.push('<ul>');
         inList = true;
       }
-      html.push(`<li>${inline(line.replace(/^[-*]\s+/, ''))}</li>`);
+      html.push(`<li>${inline(line.replace(/^[-*+]\s+/, ''))}</li>`);
       continue;
     }
-    // close open structures on blank/plain line
-    if (inList) {
-      html.push('</ul>');
-      inList = false;
-    }
-    if (inQuote) {
-      html.push('</blockquote>');
-      inQuote = false;
-    }
+
+    closeList();
+    closeQuote();
     if (line.trim() === '---') {
       html.push('<hr>');
       continue;
     }
-    if (line.trim() === '') continue;
     html.push(`<p>${inline(line)}</p>`);
   }
-  if (inList) html.push('</ul>');
-  if (inQuote) html.push('</blockquote>');
+
   if (inCode && codeBuf.length) html.push(`<pre><code>${codeBuf.join('\n')}</code></pre>`);
+  closeList();
+  closeQuote();
+
   return html.join('\n');
 
   function inline(s: string): string {

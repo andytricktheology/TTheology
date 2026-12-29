@@ -1,13 +1,13 @@
 ---
 import Layout from '~/components/base/Layout.astro';
-import { mergedCollection, kvsFromAstro } from '~/lib/cms';
+import { safeMergedCollection, kvsFromAstro } from '~/lib/cms';
 
 const kvs = kvsFromAstro();
 const [posts, podcasts, books, merch] = await Promise.all([
-  mergedCollection('posts', kvs),
-  mergedCollection('podcasts', kvs),
-  mergedCollection('books', kvs),
-  mergedCollection('merch', kvs),
+  safeMergedCollection('posts', kvs),
+  safeMergedCollection('podcasts', kvs),
+  safeMergedCollection('books', kvs),
+  safeMergedCollection('merch', kvs),
 ]);
 
 const slug = Astro.params.slug as string;

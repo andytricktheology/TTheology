@@ -1,10 +1,10 @@
 ---
 import Layout from '~/components/base/Layout.astro';
 import MerchCard from '~/components/cards/MerchCard.astro';
-import { mergedCollection, kvsFromAstro } from '~/lib/cms';
+import { safeMergedCollection, kvsFromAstro } from '~/lib/cms';
 
 const kvs = kvsForgo();
-const merch = await mergedCollection('merch', kvs);
+const merch = await safeMergedCollection('merch', kvs);
 ---
 
 <Layout

@@ -1,5 +1,6 @@
 ---
 import type { CmsRecord } from '~/lib/types';
+import { asArray } from '~/lib/cms';
 
 interface Props {
   post: CmsRecord;
@@ -30,7 +31,7 @@ const date = new Date(post.date as string).toLocaleDateString('en-US', {
     </h3>
     <p style="color:var(--text-mid);font-size:.9rem;margin:0;flex:1">{post.excerpt as string}</p>
     <div style="display:flex;gap:.45rem;flex-wrap:wrap">
-      {((post.tags as string[]) ?? []).slice(0, 3).map((t) => (
+      {asArray(post.tags as string[]).slice(0, 3).map((t) => (
         <span class="pill" style="font-size:.56rem">{t}</span>
       ))}
       <a class="pill" style="margin-left:auto;color:var(--accent)" href={`/blog/${post.slug}`}>Read →</a>

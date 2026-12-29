@@ -1,10 +1,10 @@
 ---
 import Layout from '~/components/base/Layout.astro';
 import PodcastCard from '~/components/cards/PodcastCard.astro';
-import { mergedCollection, kvsFromAstro } from '~/lib/cms';
+import { safeMergedCollection, kvsFromAstro } from '~/lib/cms';
 
 const kvs = kvsFromAstro();
-const podcasts = await mergedCollection('podcasts', kvs);
+const podcasts = await safeMergedCollection('podcasts', kvs);
 const featured = podcasts[0];
 ---
 

@@ -1,11 +1,11 @@
 ---
 import Layout from '~/components/base/Layout.astro';
-import { mergedCollection, contentHtml, kvsFromAstro } from '~/lib/cms';
+import { safeMergedCollection, asArray, kvsFromAstro } from '~/lib/cms';
 
 const kvs = kvsFromAstro();
 const [posts, comments] = await Promise.all([
-  mergedCollection('posts', kvs),
-  mergedCollection('comments', kvs),
+  safeMergedCollection('posts', kvs),
+  safeMergedCollection('comments', kvs),
 ]);
 
 const post = posts.find((p) => p.slug === Astro.params.slug || p.id === Astro.params.slug);
@@ -29,7 +29,7 @@ const date = new Date(post.date as string).toLocaleDateString('en-US', {
       <div style="display:flex;gap:.5rem;align-items:center;margin-bottom:1rem;flex-wrap:wrap">
         <span class="pill pill-cyan">{post.category as string}</span>
         <span class="pill">{date}</span>
-        {((post.tags as string[]) ?? []).map((t) => <span class="pill">{t}</span>)}
+        {asArray(post.tags as string[]).map((t) => <span class="pill">{t}</span>)}
       </div>
       <h1 class="font-display wipe-text" style="font-size:clamp(1.7rem,4.4vw,2.7rem);font-weight:900;line-height:1.2;margin:0">
         <span class="gradient-text">{post.title as string}</span>

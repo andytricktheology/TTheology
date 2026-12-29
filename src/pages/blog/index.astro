@@ -1,10 +1,10 @@
 ---
 import Layout from '~/components/base/Layout.astro';
 import PostCard from '~/components/cards/PostCard.astro';
-import { mergedCollection, kvsFromAstro } from '~/lib/cms';
+import { safeMergedCollection, kvsFromAstro } from '~/lib/cms';
 
 const kvs = kvsFromAstro();
-const posts = await mergedCollection('posts', kvs);
+const posts = await safeMergedCollection('posts', kvs);
 const categories = [...new Set(posts.map((p) => p.category as string))];
 const cat = Astro.url.searchParams.get('cat');
 const shown = cat ? posts.filter((p) => p.category === cat) : posts;
