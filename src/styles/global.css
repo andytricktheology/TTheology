@@ -397,6 +397,85 @@ button {
   box-shadow: 0 0 0 3px var(--glow-soft);
 }
 
+/* Rich text toolbar (markdown body fields) */
+.md-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem .7rem;
+  padding: .45rem .55rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.tb-group {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+}
+.tb-group + .tb-group {
+  border-left: 1px solid var(--border);
+  padding-left: .7rem;
+}
+.tb-label {
+  font-family: var(--font-display);
+  font-size: .56rem;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--text-low);
+  margin-right: .1rem;
+}
+.tb-btn {
+  min-width: 1.55rem;
+  height: 1.55rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 .45rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-mid);
+  font-family: var(--font-display);
+  font-size: .66rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color .2s ease, color .2s ease, box-shadow .2s ease;
+}
+.tb-btn:hover {
+  border-color: var(--brand-start);
+  color: var(--text-hi);
+  box-shadow: 0 0 8px var(--glow-soft);
+}
+.tb-b { font-weight: 900; }
+.tb-i { font-style: italic; }
+.tb-u { text-decoration: underline; }
+.tb-s { text-decoration: line-through; }
+.tb-swatch {
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, .25);
+  cursor: pointer;
+  padding: 0;
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.tb-swatch:hover {
+  transform: scale(1.15);
+  box-shadow: 0 0 8px var(--glow);
+}
+.tb-colorpick {
+  width: 1.6rem;
+  height: 1.55rem;
+  padding: 0;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+.tb-colorpick::-webkit-color-swatch-wrapper { padding: 2px; }
+.tb-colorpick::-webkit-color-swatch { border: none; border-radius: 4px; }
+
 /* ==========================================================================
    DASHBOARD — .dash scope
    ========================================================================== */

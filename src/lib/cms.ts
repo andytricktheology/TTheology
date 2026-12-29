@@ -502,6 +502,92 @@ export function toRecord(col: CollectionName, entry: CmsOverlayEntry, base?: Cms
 }
 
 /* ------------------------------------------------------------------ *
+ * HTML sanitization — inline rich text (color, size, underline, ...)
+ * ------------------------------------------------------------------ */
+
+const ALLOWED_TAGS = new Set([
+  'a', 'b', 'blockquote', 'br', 'code', 'del', 'em', 'figcaption', 'figure',
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'i', 'img', 'li', 'mark', 'ol',
+  'p', 'pre', 's', 'span', 'sub', 'sup', 'strong', 'table', 'tbody', 'td',
+  'th', 'thead', 'tr', 'u', 'ul',
+]);
+
+const SAFE_STYLE_PROPS = new Set([
+  'color', 'background-color', 'background', 'font-size', 'font-weight',
+  'font-style', 'text-decoration', 'line-height', 'letter-spacing', 'text-align',
+]);
+
+function escAttr(s: string): string {
+  return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/** Only http(s)/relative/fragment/mailto URLs. */
+function safeUrl(v: string): boolean {
+  return /^(https?:\/\/|\/|\/\/|#|mailto:)/i.test(v.trim());
+}
+
+/** Keep a whitelist of style declarations; drop anything executable. */
+function sanitizeStyleAttr(v: string): string {
+  if (!v || /url\s*\(|expression\s*\(|javascript:|data:/i.test(v)) return '';
+  const parts: string[][] = [];
+  for (const decl of v.split(';')) {
+    const i = decl.indexOf(':');
+    if (i <= 0) continue;
+    const prop = decl.slice(0, i).trim().toLowerCase();
+    const val = decl.slice(i + 1).trim();
+    if (SAFE_STYLE_PROPS.has(prop) && val && !/url\s*\(|expression/i.test(val)) parts.push([prop, val]);
+  }
+  return parts.map(([p, val]) => `${p}: ${val}`).join('; ');
+}
+
+function sanitizeAttrs(tag: string, raw: string): string {
+  let attrs = '';
+  const re = /([a-zA-Z-]+)\s*=\s*("([^"]*)"|'([^']*)'|([^\s"'>]+))/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(raw))) {
+    const name = m[1].toLowerCase();
+    const val = m[3] ?? m[4] ?? m[5] ?? '';
+    if (name === 'style') {
+      const s = sanitizeStyleAttr(val);
+      if (s) attrs += ` style="${s}"`;
+    } else if (name === 'href' && tag === 'a' && safeUrl(val)) {
+      attrs += ` href="${escAttr(val)}"`;
+    } else if (tag === 'img' && name === 'src' && safeUrl(val)) {
+      attrs += ` src="${escAttr(val)}"`;
+    } else if (tag === 'img' && name === 'alt') {
+      attrs += ` alt="${escAttr(val)}"`;
+    }
+  }
+  return attrs;
+}
+
+/**
+ * Drop script/style (including their contents), keep a whitelist of tags
+ * with only safe attributes. Unknown tags are stripped while their text
+ * is kept — rich text in, no XSS out.
+ */
+export function sanitizeHtml(html: string): string {
+  let out = String(html ?? '');
+  out = out
+    .replace(/<script\b[\s\S]*?<\/script\s*>/gi, '')
+    .replace(/<script\b[^>]*>/gi, '')
+    .replace(/<style\b[\s\S]*?<\/style\s*>/gi, '')
+    .replace(/<style\b[^>]*\/?>/gi, '');
+  out = out.replace(/<([a-zA-Z][a-zA-Z0-9]*)([^<>]*?)(\/?\s*)>/g, (_m, tag, rawAttrs, selfClose) => {
+    const t = tag.toLowerCase();
+    if (!ALLOWED_TAGS.has(t)) return '';
+    const voidTag = selfClose.trim() === '/' || t === 'br' || t === 'img' || t === 'hr';
+    return `<${t}${sanitizeAttrs(t, rawAttrs ?? '')}${voidTag ? ' /' : ''}>`;
+  });
+  // Closing tags: keep only whitelisted ones (opening tags were already
+  // consumed and rewritten by the pass above).
+  out = out.replace(/<\/([a-zA-Z][a-zA-Z0-9]*)\s*>/g, (_m, tag) =>
+    ALLOWED_TAGS.has(tag.toLowerCase()) ? _m : ''
+  );
+  return out;
+}
+
+/* ------------------------------------------------------------------ *
  * Markdown
  * ------------------------------------------------------------------ */
 
@@ -512,13 +598,13 @@ function esc(s: string): string {
 /** Minimal markdown -> html for dashboard-created content.
  * (Base content is rendered by Astro itself; this is a fallback.) */
 export function mdToHtml(md: string): string {
-  // Guard: the dashboard pre-fills its markdown editor with the record's
-  // current content, which for repo posts is Astro-rendered HTML. If the
-  // input is already HTML, pass it through instead of escaping it into a
-  // wall of entities on re-save.
+  // Guard: the dashboard pre-fills its editor with the record's current
+  // content, which for repo posts is Astro-rendered HTML. If the input is
+  // already HTML, sanitize it through (instead of escaping it into a wall
+  // of entities on re-save) — while keeping it XSS-free.
   const t = (md ?? '').trimStart();
-  if (/^<\/?[a-z][^>]*>/.test(t) && !/^#{1,6}\s/m.test(t)) return md ?? '';
-  const lines = esc(md ?? '').split('\n');
+  if (/^<\/?[a-z][^>]*>/.test(t) && !/^#{1,6}\s/m.test(t)) return sanitizeHtml(md ?? '');
+  const lines = (md ?? '').split('\n');
   const html: string[] = [];
   let inList = false;
   let inQuote = false;
@@ -552,7 +638,7 @@ export function mdToHtml(md: string): string {
       continue;
     }
     if (inCode) {
-      codeBuf.push(line);
+      codeBuf.push(esc(line));
       continue;
     }
     if (!line.trim()) {
@@ -566,7 +652,7 @@ export function mdToHtml(md: string): string {
       closeList();
       closeQuote();
       const level = heading[1].length;
-      html.push(`<h${level}>${inline(heading[2])}</h${level}>`);
+      html.push(`<h${level}>${richInline(heading[2])}</h${level}>`);
       continue;
     }
 
@@ -576,7 +662,7 @@ export function mdToHtml(md: string): string {
         html.push('<blockquote>');
         inQuote = true;
       }
-      html.push(`<p>${inline(line.replace(/^>\s?/, ''))}</p>`);
+      html.push(`<p>${richInline(line.replace(/^>\s?/, ''))}</p>`);
       continue;
     }
 
@@ -586,7 +672,7 @@ export function mdToHtml(md: string): string {
         html.push('<ul>');
         inList = true;
       }
-      html.push(`<li>${inline(line.replace(/^[-*+]\s+/, ''))}</li>`);
+      html.push(`<li>${richInline(line.replace(/^[-*+]\s+/, ''))}</li>`);
       continue;
     }
 
@@ -596,7 +682,7 @@ export function mdToHtml(md: string): string {
       html.push('<hr>');
       continue;
     }
-    html.push(`<p>${inline(line)}</p>`);
+    html.push(`<p>${richInline(line)}</p>`);
   }
 
   if (inCode && codeBuf.length) html.push(`<pre><code>${codeBuf.join('\n')}</code></pre>`);
@@ -605,8 +691,15 @@ export function mdToHtml(md: string): string {
 
   return html.join('\n');
 
-  function inline(s: string): string {
-    return s
+  function richInline(s: string): string {
+    // Escape text segments; let safe HTML tags (span/u/s/sub/sup/...) through
+    // so the editor toolbar's color, size and decoration snippets survive
+    // the markdown render.
+    let out = s
+      .split(/(<[^>\n]*>)/g)
+      .map((tok) => (tok.startsWith('<') && tok.endsWith('>') && tok.length > 1 ? sanitizeHtml(tok) : esc(tok)))
+      .join('');
+    return out
       .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
       .replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>')
       .replace(/`([^`]+)`/g, '<code>$1</code>')

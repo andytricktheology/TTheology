@@ -495,6 +495,107 @@ function renderCollection(col) {
   }
 }
 
+/* ---------------- rich text toolbar ---------------- */
+
+const MD_COLORS = ['#ff465a', '#ffb86c', '#ffd84d', '#6ee7a8', '#00e5ff', '#7a1cf0', '#c900ff', '#f2f2f8'];
+const MD_SIZES = [
+  { label: 'A−', title: 'Small text (0.8em)', css: '0.8em' },
+  { label: 'A', title: 'Large text (1.3em)', css: '1.3em' },
+  { label: 'A+', title: 'Extra large text (1.7em)', css: '1.7em' },
+];
+
+/** Toolbar above a markdown <textarea>: wraps the selection with markdown
+ * or safe inline-HTML snippets (color, size, underline, strike, ...). The
+ * snippets are exactly what the CMS sanitizer lets through, so rich text
+ * survives storage and renders on the public pages. */
+function buildMdToolbar(ta) {
+  const sel = () => [ta.selectionStart ?? 0, ta.selectionEnd ?? 0];
+
+  function wrap(before, after) {
+    const [s, e] = sel();
+    const inner = ta.value.slice(s, e) || 'text';
+    ta.setRangeText(before + inner + after, s, e, 'select');
+    ta.setSelectionRange(s + before.length, s + before.length + inner.length);
+    ta.focus();
+  }
+
+  function prefixLines(prefix) {
+    const [s, e] = sel();
+    const v = ta.value;
+    const start = v.lastIndexOf('\n', s - 1) + 1;
+    const done = v.slice(start, e).split('\n').map((l) => (l.startsWith(prefix) ? l : prefix + l)).join('\n');
+    ta.setRangeText(done, start, e, 'end');
+    ta.focus();
+  }
+
+  function insertBlock(text) {
+    const [s, e] = sel();
+    ta.setRangeText(text, s, e, 'end');
+    ta.focus();
+  }
+
+  const btn = (label, title, fn, cls = '') =>
+    h('button', { type: 'button', class: cls ? `tb-btn ${cls}` : 'tb-btn', title, onclick: fn }, [label]);
+
+  const toolbar = h('div', { class: 'md-toolbar', role: 'toolbar', 'aria-label': 'Rich text tools' });
+
+  const styles = h('div', { class: 'tb-group' }, [
+    btn('B', 'Bold (Ctrl+B)', () => wrap('**', '**'), 'tb-b'),
+    btn('I', 'Italic (Ctrl+I)', () => wrap('*', '*'), 'tb-i'),
+    btn('U', 'Underline', () => wrap('<u>', '</u>'), 'tb-u'),
+    btn('S', 'Strikethrough', () => wrap('<s>', '</s>'), 'tb-s'),
+    btn('H2', 'Heading 2', () => prefixLines('## ')),
+    btn('H3', 'Heading 3', () => prefixLines('### ')),
+    btn('❝', 'Quote', () => prefixLines('> ')),
+    btn('•', 'Bulleted list', () => prefixLines('- ')),
+    btn('Link', 'Insert link', () => wrap('[', '](https://)')),
+    btn('―', 'Divider line', () => insertBlock('\n\n---\n\n')),
+  ]);
+
+  const color = h('div', { class: 'tb-group tb-colors' }, [
+    h('span', { class: 'tb-label' }, ['Color']),
+    ...MD_COLORS.map((c) =>
+      h('button', {
+        type: 'button',
+        class: 'tb-swatch',
+        title: `Text color ${c}`,
+        style: `background:${c}`,
+        onclick: () => wrap(`<span style="color:${c}">`, '</span>'),
+      })
+    ),
+    (() => {
+      const input = h('input', { type: 'color', class: 'tb-colorpick', title: 'Custom text color', value: '#7a1cf0' });
+      input.addEventListener('input', () => wrap(`<span style="color:${input.value}">`, '</span>'));
+      return input;
+    })(),
+  ]);
+
+  const sizes = h('div', { class: 'tb-group' }, [
+    h('span', { class: 'tb-label' }, ['Size']),
+    ...MD_SIZES.map((s) =>
+      h('button', {
+        type: 'button',
+        class: 'tb-btn tb-size',
+        title: s.title,
+        style: `font-size:${s.css}`,
+        onclick: () => wrap(`<span style="font-size:${s.css}">`, '</span>'),
+      }, [s.label])
+    ),
+  ]);
+
+  toolbar.append(styles, color, sizes);
+
+  ta.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+      const k = e.key.toLowerCase();
+      if (k === 'b') { e.preventDefault(); wrap('**', '**'); }
+      else if (k === 'i') { e.preventDefault(); wrap('*', '*'); }
+    }
+  });
+
+  return toolbar;
+}
+
 /* ---------------- modal form ---------------- */
 
 function openModal({ title, fields, record, onSave, submitLabel = 'Save' }) {
@@ -505,6 +606,7 @@ function openModal({ title, fields, record, onSave, submitLabel = 'Save' }) {
     fields.map((f) => {
       const val = record[f.key];
       let control;
+      let toolbar = null;
       if (f.type === 'textarea' || f.type === 'md') {
         control = h('textarea', {
           name: f.key,
@@ -515,6 +617,7 @@ function openModal({ title, fields, record, onSave, submitLabel = 'Save' }) {
         control.value = val ?? '';
         control.style.fontFamily = f.type === 'md' ? 'ui-monospace,monospace' : '';
         control.style.fontSize = f.type === 'md' ? '.84rem' : '';
+        if (f.type === 'md') toolbar = buildMdToolbar(control);
       } else if (f.type === 'check') {
         control = h('label', { style: 'display:flex;gap:.6rem;align-items:center;font-size:.88rem;color:var(--text-mid);cursor:pointer' }, [
           (() => {
@@ -537,7 +640,7 @@ function openModal({ title, fields, record, onSave, submitLabel = 'Save' }) {
           f.type === 'date' && val ? new Date(val).toISOString().slice(0, 10) : f.type === 'number' ? String(val ?? '') : val ?? '';
       }
       if (f.type === 'check') return h('div', { class: 'field' }, [control]);
-      return h('div', { class: 'field' }, [h('label', {}, [f.label]), control]);
+      return h('div', { class: 'field' }, [h('label', {}, [f.label]), toolbar, control]);
     })
   );
 
