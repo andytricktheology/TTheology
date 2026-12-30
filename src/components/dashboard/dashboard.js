@@ -713,7 +713,7 @@ function openModal({ title, fields, record, onSave, submitLabel = 'Save' }) {
       } else if (f.type === 'check') {
         control = h('label', { style: 'display:flex;gap:.6rem;align-items:center;font-size:.88rem;color:var(--text-mid);cursor:pointer' }, [
           (() => {
-            const c = h('input', { type: 'checkbox' });
+            const c = h('input', { type: 'checkbox', name: f.key });
             c.checked = Boolean(val);
             c.addEventListener('change', () => {});
             return c;
