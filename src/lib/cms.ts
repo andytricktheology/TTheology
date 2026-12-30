@@ -605,12 +605,13 @@ function esc(s: string): string {
 /** Minimal markdown -> html for dashboard-created content.
  * (Base content is rendered by Astro itself; this is a fallback.) */
 export function mdToHtml(md: string): string {
-  // Guard: the dashboard pre-fills its editor with the record's current
-  // content, which for repo posts is Astro-rendered HTML. If the input is
-  // already HTML, sanitize it through (instead of escaping it into a wall
-  // of entities on re-save) — while keeping it XSS-free.
-  const t = (md ?? '').trimStart();
-  if (/^<\/?[a-z][^>]*>/.test(t) && !/^#{1,6}\s/m.test(t)) return sanitizeHtml(md ?? '');
+  // The editor is pre-filled with the record's current content, which after
+  // the first save is already rendered HTML. So we must handle MIXED input:
+  // markdown lines get converted (bold/italic/heading/lists) while standalone
+  // HTML block lines pass through the sanitizer untouched. The previous
+  // all-or-nothing guard (whole string -> sanitizeHtml) meant that once a
+  // post's body began with an HTML tag, any markdown typed afterwards was
+  // left as literal `**`, `#`, etc. — the "stars on the frontend" bug.
   const lines = (md ?? '').split('\n');
   const html: string[] = [];
   let inList = false;
@@ -651,6 +652,20 @@ export function mdToHtml(md: string): string {
     if (!line.trim()) {
       closeList();
       closeQuote();
+      continue;
+    }
+
+    // A standalone HTML block line (e.g. <p>…</p>, <ul>, <li>, </ul>,
+    // <img …>) must not be wrapped in another <p>. If the line also carries
+    // markdown markers (e.g. `<span>…</span> **bold**`), run the full inline
+    // renderer so those markers convert; a pure HTML block line just
+    // sanitizes through — which also avoids re-escaping entities we already
+    // emitted on the previous save.
+    if (line.trimStart().startsWith('<')) {
+      closeList();
+      closeQuote();
+      const looksMarkdown = /\*\*|`|\[[^\]]+\]\([^)\s]+\)|(^|[^*])\*/;
+      html.push(looksMarkdown.test(line) ? richInline(line) : sanitizeHtml(line));
       continue;
     }
 
